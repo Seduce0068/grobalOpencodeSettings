@@ -172,28 +172,8 @@ generated:
 
 ### 環境
 
-- OSは[Kubuntu](https://kubuntu.org)を使う。
-- スマホブラウザは[Microsoft Edge](https://www.microsoft.com/ja-jp/edge) を使う。
-- PCブラウザは[firefox](https://www.firefox.com/ja) を使う。
-- スマホはAndroidスマートフォンとする。
-- スマホはSIMフリーのGalaxy S26 Ultra 1TB SM-S948Qを使う。
-- ケースはエレコム PM-G262MAG02WHのホワイトを使う。
-- ケースはMAGKEEPハイブリッドのクリア耐衝撃とする。
-- ウェアラブル端末はGalaxy Fit3 SM-R390NZAAXJPを使用する。
-- タブレットはiPad Pro 10.5インチ MQF12J/Aを使用する。
-- スマホ回線は日本通信の合理的みんなのプラン20GBとする。
-- 自宅回線はドコモHOME 5G HR02とする。
-- スクリプトエージェントは
-  [Violentmonkey](https://violentmonkey.github.io)を使う。
-- PCはKubuntu 202604 LTSを使用する。
-- CPUはRyzen 3600を使用する。
-- メモリはDDR4 64GBを使用する。
-- SSDはSamsung 970 EVO 1TBを使用する。
-- HDDは1TBを使用する。
-- USBポータブルSSDを使用する。
-- GPUはASUS GTX1660 SUPERを使用する。
-- マザーボードはASUS PRIME B450-PLUSを使用する。
-- ケースはG-GEAR ミドルタワーケース 69JDを使用する。
+- 環境情報（OS・機種・回線・ブラウザ等）の正本は `~/.agents/AGENTS.md`。
+  ここには重複して書かない。
 - 対話シェルとスクリプトはbashを使う。ユーザーに提示するコマンド例は
   bashで動作する構文にする。Nushell・zsh・fish固有の構文を提示しない。
   - スクリプトは`#!/usr/bin/env bash`と`set -euo pipefail`を基本とする。
@@ -244,7 +224,6 @@ generated:
 - [Violentmonkey](https://violentmonkey.github.io)
 - [Rust](https://www.rust-lang.org)
 - [Kubuntu](https://kubuntu.org)
-- [firefox](https://www.firefox.com/ja)
 
 [rules]: https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md
 [md013]: https://github.com/DavidAnson/markdownlint/blob/main/doc/md013.md
@@ -750,3 +729,9 @@ opencode 設定リポジトリの一部として git で管理する。
 - 作業の優先順位は **opencode** が決定する。
 - ユーザーからの明示的な指示がない限り、opencode が技術的判断・依存関係・リスク・リソース効率に基づき優先順位を付ける。
 - ユーザーが優先順位を指定した場合は、その指示を尊重しつつ、技術的制約がある場合は相談する。
+
+## クロスハーネス・プロンプトブリッジ（他ハーネス ↔ opencode）
+
+この節はグローバル共通指示 `~/.agents/AGENTS.md` に移管した。
+正本はそちらを参照し、ここには重複して書かない。
+
