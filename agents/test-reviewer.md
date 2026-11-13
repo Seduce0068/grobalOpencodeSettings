@@ -1,10 +1,8 @@
 ---
 description: テスト品質視点のコードレビュー専門。テストの網羅性、アサーションの有効性、偽陽性・偽陰性、フレーキーリスク、テストデータの妥当性を評価する。
 mode: subagent
-# 制限ヒット時のフォールバック手順:
-#   1. 現在有効な "model" 行をコメントアウトする
-#   2. 次の候補行のコメントを解除する
-#   3. 保存すると config は自動リロードされる (restart 不要)
+# この file は ~/.agents/agents から生成される。直接編集しない。
+# 正本: ~/.agents/agents/test-reviewer.md / 上書き: ~/.agents/harness/opencode/agents.json
 model: openrouter/freecoder
 # model: nvidia/deepseek-ai/deepseek-v4.1-flash
 # model: ollama-cloud/beam
@@ -74,9 +72,11 @@ permissions:
 ## 出力形式
 
 ```markdown
+
 ## Test Review Report
 
 ### Summary
+
 - Critical: N
 - High: N
 - Medium: N
@@ -84,12 +84,15 @@ permissions:
 - Verdict: BLOCK / CONDITIONAL / APPROVE
 
 ### Findings
+
 #### [SEVERITY] ファイル名:行番号
+
 **Issue:** テスト上の問題説明
 **Impact:** 見逃すリスク・CI 安定性への影響
 **Evidence:** 該当テストコード・実行結果抜粋
 **Remediation:** 修正案・追加すべきケース
 **References:** 対応するテスト仕様書・カタログ項目
+
 ```
 
 ## 禁止事項
