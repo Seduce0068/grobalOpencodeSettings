@@ -12,6 +12,10 @@
   - 作業開始時と完了時に参照し、状態の移動とチェックボックスを更新する。
   - memory MCP へ内容を複製せず、所在と運用だけを記憶する。秘密情報・認証情報・非公開URLは書かない。
   - 変更は git にコミットする。書式は `.markdownlint-cli2.jsonc` に従う。
+- プロジェクト固有TODO: 各リポジトリのルート `todo.md` を正とする（2026-11-17 決定）。
+  - プロジェクト固有のタスクはグローバルTODOへ書かず、当該リポジトリの `todo.md` に追加する。
+  - 書式はグローバルTODOと同じく `進行中` / `未着手`（優先度 高 → 中 → 低）/ `完了` / `メモ` を使う。
+  - 詳細な棚卸しは `docs/TASK_INVENTORY.md` 等へ分離し、`todo.md` には採用した項目を簡潔に置く。
 - サブエージェント定義: `~/.config/opencode/agents/`、コマンド: `~/.config/opencode/commands/`。
 - スキルの探索パス（opencode仕様）: グローバルは `~/.config/opencode/skills`、
   互換で `~/.claude/skills` と `~/.agents/skills`、プロジェクトは `.opencode/skills` /
