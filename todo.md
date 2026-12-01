@@ -19,6 +19,16 @@ generated:
 
 ### 優先度: 高
 
+- [x] Windows パーティション削除（同一 NVMe SSD / 完了・実リブート確認済み）
+  - 現状: Windows は未使用だが `Users/` に個人データ 140G が残存。EFI は Kubuntu と共有。
+  - 段階 1（退避 8.3G・差分 0 検証済み）と段階 2（GPT/EFI/efibootmgr バックアップ）は完了。
+  - **再レビュー結果: 条件付き承認**（3視点一致）。初回の Critical は全て解消。
+  - 手順書: [windows-removal-plan-r3-20261122.md](../deepseek-harness/default-workspace/passkey-gateway/docs/windows-removal-plan-r3-20261122.md)
+  - 詳細: [review-report-windows-removal.md](review-report-windows-removal.md)
+  - 実行前ゲート: すべて完了（退避範囲=追加不要 / ブラウザ資格情報=退避済み / blkdiscard=実行しない）。
+  - 2026-11-22 14:50 に p4 削除・EFI/Microsoft 削除・update-grub を実行。15:03 にユーザーが再起動し、BootCurrent=0005 / root rw / dmesg エラー0 / サービス active を確認。
+  - 2026-11-22 19:44 に GParted Live USB で p7 を左移動＋拡張（596.9G → 930.2G、333GiB の空きを統合）。19:59 に確認: ルート 520G/915G・60%、未割当なし。当初の目的を完全達成。
+  - 実証レポート: passkey-gateway/docs/boot-readiness-report-20261122.md
 - [ ] タスクC
 
 ### 優先度: 中
@@ -36,3 +46,5 @@ generated:
 ## メモ
 
 - 補足事項や気づきをここに書く。
+- 2026-12-01: opencode-go の `hungerg-free` が廃止（410 ModelDeprecated、後継は有料の `step-5`）。DSH のモデル表と web プロファイル既定（→ `hy4-flash-free`）から除去し、台帳は `~/.agents/references/model-registry/` を更新した。DSH のモデル表は手動スナップショットなので、`npx @opencode/console setup deepseek-harness` での再生成は未実施。
+- 2026-11-18: Windows 削除手順のクロスレビューを実施（セキュリティ / アーキテクチャ / 運用の3視点、全員がマージブロック判定）。詳細は [review-report-windows-removal.md](review-report-windows-removal.md) を参照。削除は未実行。
