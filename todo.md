@@ -46,5 +46,5 @@ generated:
 ## メモ
 
 - 補足事項や気づきをここに書く。
-- 2026-12-01: opencode-go の `hungerg-free` が廃止（410 ModelDeprecated、後継は有料の `step-5`）。DSH のモデル表と web プロファイル既定（→ `hy4-flash-free`）から除去し、台帳は `~/.agents/references/model-registry/` を更新した。DSH のモデル表は手動スナップショットなので、`npx @opencode/console setup deepseek-harness` での再生成は未実施。
+- 2026-12-01: opencode-go の `hungerg-free` が廃止（410）し、無料代替に選んだ `hy4-flash-free` も Go プラン非収録（400）だった。Go の収録モデルは `GET https://opencode.ai/inference/go/openai/v1/models` が正本（2026-12-01 の chat は deepseek-v4.1-flash / beam-free / iceman-contributor-free / step-5 / hy4-flash の5件）。DSH の既定は `deepseek-v4.1-flash` に変更し、両ホームのモデル表から廃止 ID を除去した。台帳は `~/.agents/references/model-registry/` を更新。
 - 2026-11-18: Windows 削除手順のクロスレビューを実施（セキュリティ / アーキテクチャ / 運用の3視点、全員がマージブロック判定）。詳細は [review-report-windows-removal.md](review-report-windows-removal.md) を参照。削除は未実行。
