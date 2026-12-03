@@ -40,6 +40,7 @@ generated:
 
 ### 優先度: 低
 
+- [ ] `~/.agents/AGENTS.md` が 15KB を超過（2026-12-03: 195行 / 15,371B）。references への分離を検討する
 - [ ] タスクE
 
 ## 完了
