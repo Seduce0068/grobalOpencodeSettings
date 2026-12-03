@@ -33,6 +33,9 @@ generated:
 
 ### 優先度: 中
 
+- [ ] RustXNG `full` の検索元（naver / keenable / fynd）の利用規約を一次情報で確認し、公開可否を決める
+  - 背景: 2026-12-03 に `rustxng` MCP を opencode / DSH へ `--profile full` で接続。§16 は私的利用のみ許可。
+  - 完了条件: 各提供元の条項を確認し、公開用は `braveapi` / `exaapi` / `kagi` のどれで構成するか決める。
 - [ ] タスクD
 
 ### 優先度: 低
