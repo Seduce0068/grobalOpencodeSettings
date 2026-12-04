@@ -31,6 +31,17 @@ generated:
   - 実証レポート: passkey-gateway/docs/boot-readiness-report-20261122.md
 - [x] `~/.config/opencode/service.json` の 43 文字パスワードをローテーションし、履歴から purge する
   - 2026-12-04: 43 文字の URL-safe パスワードへローテーションし、`service.json` を Git 履歴から除去して force push。`betterleaks git` は 0 件。サービス再起動で新パスワードが反映される。
+  - 2026-12-05: 未再起動を確認。`opencode.service` の起動は 2026-11-23 15:06、
+    `service.json` の更新は 2026-12-04 17:09。
+  - 2026-12-05 22:23: `opencode service restart` で CLI バックグラウンドサーバ
+    （127.0.0.1:49374）が再起動し、新パスワードでセッションが再接続。
+  - 2026-12-05 23:05 検証: 49374 の `/api/config` は新パスワードで **200**、
+    旧パスワードで **401**。ローテーションの反映を確認。
+  - 残: systemd の `opencode.service` は別インスタンス（PID 2218206、
+    127.0.0.1:49375、2026-11-23 起動、旧バイナリ）で未再起動。unit ファイルの
+    ExecStart は 49374 を指すため、そのまま restart すると CLI サーバと衝突する。
+    journal に旧 43 文字パスワードが 4 回出力されている。停止/無効化と journal の
+    整理は sudo と方針判断が必要。
   - 背景: Betterleaks が private リポジトリの履歴で `generic-password` を検出。ignore には戻さない。
   - 手順: サービスの特定 → 値のローテーション → `git filter-repo` で履歴消去 → force push（承認後）。
 - [ ] タスクC
@@ -43,6 +54,9 @@ generated:
   - 公開ホスト `search.serpent.pp.ua` と opencode / DSH の設定を `--profile standard` へ変更。`rustxng-search.service` は再起動済み。DSH は次回再起動で適用。
 - [ ] 秘密情報管理をローカル寄りへ移行する（第一候補: fnox + age）
   - 2026-12-04: `fnox 1.51.0` / `age 1.4.0` をユーザー領域に導入し、ダミー秘密でプロトタイプを検証（24項目 PASS）。age 1.4 の既定 PQ 鍵は fnox で復号不可のため `-pq=false` の classic 鍵を使う。ライブ移行（実鍵・復旧演習・dsh.env import・canary・旧平文削除）は未実施。
+  - 2026-12-05: `mise use -g fnox age` でグローバル化し、shim を有効化。再確認では
+    classic 鍵の `fnox exec` 注入が成功、誤鍵と既定 PQ 鍵は exit 1（fail-closed）。
+    ライブ移行は未実施のまま。
   - 背景: `bws` のセルフホストは Enterprise のみ、`op` は完全オフライン不可。
   - 候補: fnox + age（MIT、`fnox exec` / MCP / proxy / offline cache）、SOPS + age（最小構成）、OpenBao（動的資格情報が必要な場合）。
   - 詳細: 2026-12-04 の調査メモ（`bws` / `op` / fnox / SOPS / OpenBao / Infisical / Vaultwarden の比較）。
@@ -51,6 +65,12 @@ generated:
   - 手順: GCP プロジェクト → Notebook API 有効化 → `notebook` スコープ ADC → MCP 設定 → 疎通確認。
 - [ ] Muse の定期タスクの状態ファイル肥大化を監査する
   - 背景: `seen.md` 493KB → 17KB（96.6% 削減）の実例。異種モデル監査と「1 イン 1 アウト」で整理する。
+  - 2026-12-05: 対象は **Muse 側の `~/workspace/ops/`**。PC の `/home/koppe/muse-kit/ops/`
+    は読み取り専用の控えで、`seen.md` / `~/.muse` は PC に無い。
+    監査は Muse ランタイムへアクセスできる状態で実行する。
+    手順: Muse の `~/workspace/ops/` で `du -h` と行数を取り、`seen.md` の最終更新と
+    追記単位を確認する。1 イン 1 アウトの候補は「同じ URL の再出現」「解決済みの
+    通知」「90 日超の低頻度項目」。削減はバックアップを取ってから行う。
 - [ ] 動画ワークフロー（gflow-cli + Colab + Editroom）を小規模検証する
   - 制約: Editroom は Mac 限定、Flow はクレジット制、`gflow-cli` は Google 非公認。
 - [ ] タスクD
@@ -69,6 +89,7 @@ generated:
   - 2026-12-04: 承認に基づき `inbox/dsh-launch-url-web.txt` を全履歴から除去し、force push。`.betterleaksignore` に誤検知5件を記録。トークンの失効はサービス未特定のため未実施。
   - 承認後: 履歴 rewrite かトークン失効確認 → push。
 - [ ] WAF Managed Rules を Log から Block へ切り替える（2026-12-05 以降）
+  - 2026-12-04 23:04 JST 時点ではゲート前。12-05 以降に wrangler で実施する。
 - [ ] Muse kit Phase 0-1 の採否を判断する（2026-12-11 まで）
   - 2026-12-04: `docs/muse-kit-catalog-eval-2026-12-04.md` に Top-MuseAi-Projects の評価を記録。カタログは発見用で、推薦としては未成熟（データ 2026-12-01 停止、逆方向 API・Bypass 系が混在）。採用候補は `muse4ai` / `muse-api` / `muse-cli` / `MuseAI-Skills` / `awesome-muse-skills`。公式 API・OAuth・MCP の範囲に限定する方針。
 
@@ -76,26 +97,110 @@ generated:
 
 - [x] 残作業をエージェント実行・ユーザー操作待ち・承認待ちに再分類する
   - 2026-12-05: `docs/remaining-work-classification-2026-12-05.md` に分類表、ユーザー操作コマンド、受入条件、承認待ちを記録。AMD/Logfare キー、zcode/qoder ログイン、サービス再起動、GUI 再撮影を1つのチェックリストに集約。
+- [ ] zcode の Z.AI API キーをローテーションする（診断出力への露出）
+  - `~/.zcode/v2/provider_config.json` の `apiKey` が 2026-12-05 の設定ダンプに表示された。
+    Z.AI コンソールで失効・再発行し、設定を更新する。値は再表示しない。
 - [ ] 反復する注意書きを lint / test / CI gate へ移す監査を行う
   - 対象: `~/.agents/AGENTS.md` と各リポジトリの `AGENTS.md`。同じ指摘が2回出た規則を列挙し、機械化できるものをゲートへ移す。判断が必要なものだけチェックリスト化。考え方は `~/.agents/references/harness-codebase-quality.md`。
+  - 2026-12-04: Policy リポジトリで OKF frontmatter 検証をゲート化。
+    `scripts/okf-validate.rs`（必須キー・RFC 3339 オフセット・tags・型・
+    予約ファイルの形）を追加し、pre-commit と AGENTS.md の検証手順へ接続。
+    58 文書 OK、markdownlint 0、`f8a5ab7` を push。他リポジトリは未着手。
 - [x] 無料・追加プロバイダと外部ハーネスを整備する
-  - 2026-12-04: `small_model` を `opencode/deepseek-v4.1-flash-free` に設定。`free-explore`（無料）と `nvidia-reviewer`（NVIDIA Kimi K3.1 Pro）を追加。Gemini の不正キーを `secrets/gemini.key` の有効キーへ差し替え。DSH `headless` と Antigravity `agy -p` の指示投入を実測。`zcode` / `qodercli` を導入（ログイン待ち）。`~/.agents/references/providers.md` に手順を記録。
-- [ ] AMD / Logfare の API キーを設定して疎通確認する（キー受領待ち）
+  - 2026-12-04: `small_model` を `opencode/deepseek-v4.1-flash-free` に設定。
+    `free-explore`（無料）と `nvidia-reviewer`（NVIDIA Kimi K3.1 Pro）を追加。
+    Gemini の不正キーを `secrets/gemini.key` の有効キーへ差し替え。
+    DSH `headless` と Antigravity `agy -p` の指示投入を実測。
+    `zcode` / `qodercli` を導入（ログイン待ち）。
+    `~/.agents/references/providers.md` に手順を記録。
+  - 2026-12-05: zcode（Z.AI）・qodercli・wrangler・npm のログイン完了。bitwarden は
+    ログイン済みで vault は locked。qoder は認証済みだが推論は 403（pricing）。
+    DeepAI Code は GUI ログインのみで CLI から確認できない。
+  - 2026-12-05 追記: DeepAI GUI はログイン完了（ユーザー確認）。bitwarden は
+    ユーザーのシェルで `bw unlock` 済み（`bw status` が `unlocked`）。
+    エージェントのシェルは `BW_SESSION` を持たないため `locked` に見える。
+    `bw` をエージェントから使うには、`BW_SESSION` を export した
+    シェルで起動する必要がある。
+    qoder デスクトップ版は 2026-12-05 にインストール済み
+    （`qoder 1:0.6.2`）。zcode と qoder は無料モデルが実質使えない（ユーザー確認）。
+    無料枠は opencode の `opencode/*-free` / `aihubmix/*-free` /
+    `console-openrouter/*:free` / ローカル Ollama と、DeepAI Code GUI の無料モデルを使う。
+  - 2026-12-05: DeepAI のキーを正規化（BOM 除去、600）。API の `text2img` は
+    402（Pro 必須）で、無料枠は GUI 内のみ。
+  - 2026-12-05: **無料運用はミートプロンプトプロキシ方式**。`scripts/deepai-relay.py` が
+    プロンプトを `~/.local/share/deepai-relay/` にバッチ保存し、クリップボードへコピーして
+    GUI を開く。回答は `deepai-relay.py save <batch> <file|->` で同じバッチへ追記する。
+    ネットワーク呼び出しはしない。`deepai-image.sh` は Pro 加入後のみ使う。
+- [x] AMD / Logfare の API キーを設定して疎通確認する
   - `~/.config/opencode/scripts/set-provider-keys.sh` → `check-providers.sh`
-- [ ] jarvis の `admin_token` を注入し、デプロイで fail-closed を確認する
-- [ ] `workflows` の `v1` タグを更新し、呼び出し側へ修正を反映する（承認後）
+  - 2026-12-05: 両方 `chat/completions` 200。AMD の Base URL は
+    `https://api.tokenlab.amd.com/v1`（旧 `developer.amd.com.cn/radeon/api/v1` から変更）。
+    Logfare は `logfare/auto` で 200。opencode からも両方の応答を確認。
+    キー末尾の空白が 401 / curl 43 の原因だったため、キーを正規化し、
+    スクリプトはヘッダーを一時ファイル経由で渡すよう修正。
+- [x] jarvis の `admin_token` を注入し、デプロイで fail-closed を確認する
+  - 2026-12-05: ローカル検証は完了。トークン無し/wrong は `401`、正トークンは
+    policy まで到達、空白トークンは起動時に `admin_token is set but blank` で exit 1。
+  - 2026-12-05: 実機へ注入済み。`/etc/jarvis/jarvis-mcp-gw.env` に 64 hex を追記し
+    `jarvis-mcp-gw` を再起動。`/health` 200、`/v1/execute` 無トークン 401・誤トークン
+    401・正トークン 403（認証通過）、`/mcp` 無トークン 401。プロセス env にも
+    `JARVIS_MCP_GW_ADMIN_TOKEN`（64）を確認。
+  - opencode 側は `secrets/jarvis-admin-token`（600）と
+    `opencode.jsonc` の `x-jarvis-admin-token` ヘッダを追加。
+    `opencode mcp list` で `jarvis-gateway connected` を確認。
+    稼働中の TUI へ反映するには opencode の再起動が必要。
+- [x] `workflows` の `v1` タグを更新し、呼び出し側へ修正を反映する
+  - 2026-12-05: `Seduce0068/workflows` の `v1` を main（`3367f29`）へ移動。
+    呼び出し側 6 リポジトリは全て `@v1` 参照のため変更不要。入力検証の許可リストが
+    既存 caller の `rust_toolchain` / `env_vars` を拒否しないことを確認。
+    ローカルの gpui-task-manager worktree だけは旧 SHA 固定のまま（未 push branch）。
 - [x] ADR scaffold を作成する
   - 2026-12-04: `~/.agents/references/adr-scaffold.md` を追加し、AGENTS.md にトリガーを接続（`cec8ada`）。
 - [ ] dsh-mobile 1.0.21 を実機で確認する
 - [ ] モデルのクォータを実測する
-- [ ] Gemini → memory-gw の OAuth を再実測する
+  - 2026-12-05: Hugging Face は `hf auth login` OAuth 完了。`/v1/models` は 200 だが、
+    `chat/completions` は 402（pre-paid credits / PRO が必要）。無料のチャット推論には
+    使えないため、モデル探索・データセット用途に限定。
+  - 2026-12-05: OpenCode Go usage を実測。rolling 5%、weekly 83%、monthly 56%
+    （2026-12-04T16:07Z 時点、weekly は 12-07 00:00Z リセット）。Jev 1.14 の
+    systemone は Go の allowance 内で `cost=0`、`list_cost=1.709e-05`。
+- [x] Gemini → memory-gw の OAuth を再実測する
+  - 2026-12-05: サーバ側を再実測。`/.well-known/oauth-protected-resource` 200、
+    `/.well-known/oauth-authorization-server` 200（authorize/token/register、S256）、
+    トークンなし `/mcp` は 401 + `WWW-Authenticate`。DCR は 201 で client を発行し、
+    `/authorize` は 200 の承認コード入力画面、偽 code の `/token` は 400 `invalid_grant`。
+  - 承認コードは入力していない。Gemini アプリ側の再認証はユーザー操作。
+    記録: `passkey-gateway/docs/mcp-relay.md`。
 - [ ] バックアップの実リストア試験を行う（非破壊ドリルは完了済み）
+  - 2026-12-05: 最新セット `onoderakeita-systemproductname-20261204-002455` は
+    COMPLETE、verify `ok=17 fail=0`（PG dump 3471B、Qdrant snapshot 247296B）。
+    非 root の dry-run は `BACKUP_DIR_UNREADABLE` で停止。`--apply` は
+    `opencode` 自身を停止するため、このセッションからは実行できない。
+  - 2026-11-23 の実機演習は PG 6テーブル復元・Qdrant upload 200 まで成功したが、
+    本番 Qdrant が `points_count=0` のため fail-closed ガードで exit 1。
+    2026-12-05 再確認でも `points_count=0`。
+  - 次: 作業の切れ目に外部 TTY で次を実行し、PG/config の復元を完了させる。
+
+    ```bash
+    sudo env BACKUP_ROOT=/var/lib/postgresql/jarvis-backups \
+      bash infra/scripts/restore-local.sh --latest --skip-qdrant --apply
+    ```
+
+    Qdrant を含めるには collection に1点入れるか、空を許容する設計判断が必要。
 
 #### 低
 
 - [x] AnyDoc / Firecrawl Parse を評価する（ローカル変換 vs マネージド）
-  - 2026-12-04: `docs/anydoc-firecrawl-parse-eval-2026-12-04.md` に評価をまとめた。既定はローカル anydoc、OCR が必要なスキャン PDF のみ条件付きで Parse。数値の再現条件と未確認事項を明記。
-- [ ] muse-tan の `x_thread.py` を単体 CLI として評価する
+  - 2026-12-04: `docs/anydoc-firecrawl-parse-eval-2026-12-04.md` に評価をまとめた。
+    既定はローカル anydoc、OCR が必要なスキャン PDF のみ条件付きで Parse。
+    数値の再現条件と未確認事項を明記。
+- [x] muse-tan の `x_thread.py` を単体 CLI として評価する
+  - 2026-12-05: `nyanshiba/muse-tan`（MIT、457 stars）を clone して評価。
+    `workspace/custom-connectors/custom.x_thread/bin/x_thread.py` は標準ライブラリのみで動作。
+    `--mode thread` は長文全文、`--mode post` は長文を切り詰める。引用・他人の返信も取得。
+    X の非公式 syndication / 未認証 HTML 依存。大量取得・ポーリング・再配布は
+    作者が禁止。
+    `--media` は画像のみ（動画/GIF 非対応）。
 - [x] harness engineering の 8 リポジトリを学習順に試す
   - 2026-12-04: `docs/harness-engineering-learning-plan-2026-12-04.md` に学習計画を作成。教材の P01〜P08 を順に進め、P07/P08 は設計演習として代替する。
 - [x] UserScripts fork を archive するか削除するか決める
@@ -104,6 +209,21 @@ generated:
 ## 完了
 
 - [x] 完了したタスク例
+- [x] lint/CI gate を他リポジトリへ展開する
+  - 2026-12-05: `scripts/repo-gate-audit.sh` で 31 リポジトリを棚卸し。
+    コード系は `Seduce0068/workflows` の再利用ゲートに集約済み。文書ゲートの穴は
+    Policy だけで、`.github/workflows/docs.yml` を追加（markdownlint・OKF・索引 check）。
+    監査結果: `document/deepseek-harness/default-workspace/docs/lint-ci-gate-audit-2026-12-05.md`。
+- [x] Jev を採点ステップに組み込む PoC を作る
+  - 2026-12-05: `scripts/jev-score.py` を追加。`keep` / `kind` / `expand` / `quality` を
+    TSV/JSON で返し、内容ハッシュでキャッシュする。Policy の notes 14 本を採点し、
+    合計 `list_cost=0.002090`。既定 UA は WAF 1010 のため `opencode/1.0` を明示。
+    記録: `docs/jev-scoring-poc-2026-12-05.md`。
+- [x] Gemini 系の規約とクォータ境界を再確認する
+  - 2026-12-05: Gemini アプリ / Antigravity の Gemini 枠・Claude 枠 / Gemini API は別枠。
+    Antigravity の OAuth トークンを外部ツールへ持ち出すのは禁止、CLI headless や
+    サブエージェントとしての呼び出しは許可。Policy に
+    `notes/2026-12-05-gemini-quota-boundaries.md` を追加。
 
 ## メモ
 
@@ -113,5 +233,14 @@ generated:
   第 5 波まで完了し、承認待ち・ユーザー操作待ち・大規模設計に分類済み。
 - 2026-12-04: X 投稿レビューで得た実行可能項目（fnox、Gemini Notebook MCP、
   Muse 状態ファイル、動画ワークフロー）は上の「未着手」に追加した。
-- 2026-12-01: opencode-go の `hungerg-free` が廃止（410）し、無料代替に選んだ `hy4-flash-free` も Go プラン非収録（400）だった。Go の収録モデルは `GET https://opencode.ai/inference/go/openai/v1/models` が正本（2026-12-01 の chat は deepseek-v4.1-flash / beam-free / iceman-contributor-free / step-5 / hy4-flash の5件）。DSH の既定は `deepseek-v4.1-flash` に変更し、両ホームのモデル表から廃止 ID を除去した。台帳は `~/.agents/references/model-registry/` を更新。
-- 2026-11-18: Windows 削除手順のクロスレビューを実施（セキュリティ / アーキテクチャ / 運用の3視点、全員がマージブロック判定）。詳細は [review-report-windows-removal.md](review-report-windows-removal.md) を参照。削除は未実行。
+- 2026-12-01: opencode-go の `hungerg-free` が廃止（410）し、無料代替に選んだ
+  `hy4-flash-free` も Go プラン非収録（400）だった。Go の収録モデルは
+  `GET https://opencode.ai/inference/go/openai/v1/models` が正本
+  （2026-12-01 の chat は deepseek-v4.1-flash / beam-free / iceman-contributor-free /
+  step-5 / hy4-flash の5件）。DSH の既定は `deepseek-v4.1-flash` に変更し、
+  両ホームのモデル表から廃止 ID を除去した。台帳は
+  `~/.agents/references/model-registry/` を更新。
+- 2026-11-18: Windows 削除手順のクロスレビューを実施（セキュリティ / アーキテクチャ /
+  運用の3視点、全員がマージブロック判定）。詳細は
+  [review-report-windows-removal.md](review-report-windows-removal.md) を参照。
+  削除は未実行。
