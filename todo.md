@@ -72,7 +72,8 @@ generated:
 
 - [ ] jarvis の `admin_token` を注入し、デプロイで fail-closed を確認する
 - [ ] `workflows` の `v1` タグを更新し、呼び出し側へ修正を反映する（承認後）
-- [ ] ADR scaffold を作成する
+- [x] ADR scaffold を作成する
+  - 2026-12-04: `~/.agents/references/adr-scaffold.md` を追加し、AGENTS.md にトリガーを接続（`cec8ada`）。
 - [ ] dsh-mobile 1.0.21 を実機で確認する
 - [ ] モデルのクォータを実測する
 - [ ] Gemini → memory-gw の OAuth を再実測する
