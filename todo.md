@@ -238,6 +238,13 @@ generated:
     TSV/JSON で返し、内容ハッシュでキャッシュする。Policy の notes 14 本を採点し、
     合計 `list_cost=0.002090`。既定 UA は WAF 1010 のため `opencode/1.0` を明示。
     記録: `docs/jev-scoring-poc-2026-12-05.md`。
+- [x] Gemini 系のプロンプトプロキシを整備する
+  - 2026-12-05: `scripts/gemini-proxy.py` を追加。`api` / `antigravity` / `colab` /
+    `app` の 4 経路を判定し、人手が要るものは `~/.local/share/gemini-proxy/` に
+    バッチ化する。`--profile` は review / research / writing / plan / extract。
+  - 実測: API `gemini-3.6-flash` 2.69 秒、Antigravity `hydrogen-low` 34.2 秒
+    （入力 22k トークン）。`gemini-4-hydrogen` と `3.8-flash` は 503 のことがある。
+  - 記録: `docs/gemini-prompt-proxy-2026-12-05.md`。
 - [x] Gemini 系の規約とクォータ境界を再確認する
   - 2026-12-05: Gemini アプリ / Antigravity の Gemini 枠・Claude 枠 / Gemini API は別枠。
     Antigravity の OAuth トークンを外部ツールへ持ち出すのは禁止、CLI headless や

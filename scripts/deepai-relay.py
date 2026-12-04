@@ -40,7 +40,15 @@ def copy_to_clipboard(text: str) -> str:
         if shutil.which(command[0]) is None:
             continue
         try:
-            subprocess.run(command, input=text.encode(), check=True, timeout=10)
+            subprocess.run(
+                command,
+                input=text.encode(),
+                check=True,
+                timeout=5,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
             return command[0]
         except (subprocess.SubprocessError, OSError):
             continue
