@@ -85,11 +85,11 @@ else
   row "antigravity" "PENDING" "open the app and sign in"
 fi
 
-# Colab CLI (first successful auth creates sessions.json)
-if [ -f "$HOME/.config/colab-cli/sessions.json" ]; then
-  row "colab" "ok" "authenticated or has sessions"
+# Colab CLI (ADC avoids the browser flow)
+if timeout 30 colab --auth=adc sessions >/dev/null 2>&1; then
+  row "colab" "ok" "ADC authenticated"
 else
-  row "colab" "PENDING" "run: colab sessions (OAuth once)"
+  row "colab" "PENDING" "run: colab sessions (OAuth) or gcloud ADC"
 fi
 
 # Google Cloud
