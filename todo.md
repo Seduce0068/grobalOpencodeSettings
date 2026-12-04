@@ -73,6 +73,8 @@ generated:
 
 #### 中
 
+- [ ] 反復する注意書きを lint / test / CI gate へ移す監査を行う
+  - 対象: `~/.agents/AGENTS.md` と各リポジトリの `AGENTS.md`。同じ指摘が2回出た規則を列挙し、機械化できるものをゲートへ移す。判断が必要なものだけチェックリスト化。考え方は `~/.agents/references/harness-codebase-quality.md`。
 - [x] 無料・追加プロバイダと外部ハーネスを整備する
   - 2026-12-04: `small_model` を `opencode/deepseek-v4.1-flash-free` に設定。`free-explore`（無料）と `nvidia-reviewer`（NVIDIA Kimi K3.1 Pro）を追加。Gemini の不正キーを `secrets/gemini.key` の有効キーへ差し替え。DSH `headless` と Antigravity `agy -p` の指示投入を実測。`zcode` / `qodercli` を導入（ログイン待ち）。`~/.agents/references/providers.md` に手順を記録。
 - [ ] AMD / Logfare の API キーを設定して疎通確認する（キー受領待ち）
