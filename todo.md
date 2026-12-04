@@ -59,6 +59,31 @@ generated:
   - 2026-12-04: 197行 / 14,728B を確認。200 行 / 15 KB の目安内のため完了。
 - [ ] タスクE
 
+### 2026-12-04 セッション由来
+
+#### 高
+
+- [ ] passkey-gateway の未 push 分を整理する（80+ commits ahead、履歴に 43 文字トークン）
+  - 承認後: 履歴 rewrite かトークン失効確認 → push。
+- [ ] WAF Managed Rules を Log から Block へ切り替える（2026-12-05 以降）
+- [ ] Muse kit Phase 0-1 の採否を判断する（2026-12-11 まで）
+
+#### 中
+
+- [ ] jarvis の `admin_token` を注入し、デプロイで fail-closed を確認する
+- [ ] `workflows` の `v1` タグを更新し、呼び出し側へ修正を反映する（承認後）
+- [ ] ADR scaffold を作成する
+- [ ] dsh-mobile 1.0.21 を実機で確認する
+- [ ] モデルのクォータを実測する
+- [ ] Gemini → memory-gw の OAuth を再実測する
+
+#### 低
+
+- [ ] AnyDoc / Firecrawl Parse を評価する（ローカル変換 vs マネージド）
+- [ ] muse-tan の `x_thread.py` を単体 CLI として評価する
+- [ ] harness engineering の 8 リポジトリを学習順に試す
+- [ ] UserScripts fork を archive するか削除するか決める
+
 ## 完了
 
 - [x] 完了したタスク例
