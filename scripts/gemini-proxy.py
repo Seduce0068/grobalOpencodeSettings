@@ -329,16 +329,57 @@ def create_relay(surface: str, prompt: str, profile: str, open_window: bool, cli
     copied = copy_to_clipboard(prompt) if clipboard else ""
     opened = False
     if open_window:
-        opened = open_url("https://gemini.google.com/app" if surface == "app" else "https://colab.research.google.com/")
+        opened = open_url(
+            "https://colab.research.google.com/"
+            if surface == "colab"
+            else "https://gemini.google.com/app"
+        )
     print(path)
     if clipboard:
         print(f"clipboard: {copied or 'unavailable (copy from the file)'}")
     if open_window:
         print(f"opened: {'yes' if opened else 'no'}")
+    target = {
+        "app": "Gemini app",
+        "task": "Gemini app (switch the composer to Task mode)",
+        "colab": "Colab notebook terminal running agy",
+    }[surface]
     print(
-        "next: paste into the "
-        + ("Gemini app" if surface == "app" else "Colab notebook terminal running agy")
-        + f", then run: gemini-proxy.py save {path.name} <answer-file|->",
+        f"next: paste into the {target}, then run: "
+        f"gemini-proxy.py save {path.name} <answer-file|->",
+        file=sys.stderr,
+    )
+    return 0
+
+
+HANDOFF_TEMPLATE = """# HANDOFF
+
+## 現在の進捗
+
+## 次にやってほしいこと
+
+## 守るルール
+
+## 参照ファイル
+
+"""
+
+
+def create_relay_dir(root: Path, force: bool) -> int:
+    root = root.expanduser()
+    (root / "in").mkdir(parents=True, exist_ok=True)
+    (root / "out").mkdir(parents=True, exist_ok=True)
+    handoff = root / "HANDOFF.md"
+    if handoff.exists() and not force:
+        print(f"keep: {handoff} (exists)", file=sys.stderr)
+    else:
+        handoff.write_text(HANDOFF_TEMPLATE, encoding="utf-8")
+    print(root)
+    print(f"handoff: {handoff}")
+    print(f"in: {root / 'in'}")
+    print(f"out: {root / 'out'}")
+    print(
+        "note: keep .git, node_modules and build outputs out of the synced folder",
         file=sys.stderr,
     )
     return 0
@@ -370,7 +411,7 @@ def main() -> int:
 
     run = sub.add_parser("run", help="send the prompt to one surface")
     run.add_argument("prompt")
-    run.add_argument("--route", default="auto", choices=["auto", "api", "antigravity", "colab", "app"])
+    run.add_argument("--route", default="auto", choices=["auto", "api", "antigravity", "colab", "app", "task"])
     run.add_argument("--profile", default="none", choices=sorted(PROFILES))
     run.add_argument("--model", help="API model or agy model")
     run.add_argument("--effort", help="agy reasoning effort (low|medium|high|xhigh|max)")
@@ -387,11 +428,16 @@ def main() -> int:
 
     relay = sub.add_parser("relay", help="create a human relay batch")
     relay.add_argument("prompt")
-    relay.add_argument("--surface", required=True, choices=["app", "colab"])
+    relay.add_argument("--surface", required=True, choices=["app", "colab", "task"])
     relay.add_argument("--profile", default="none", choices=sorted(PROFILES))
     relay.add_argument("--no-open", dest="open_window", action="store_false")
     relay.add_argument("--no-clipboard", dest="clipboard", action="store_false")
     relay.set_defaults(open_window=True, clipboard=True)
+
+    relay_dir = sub.add_parser("relay-dir", help="create a Google Drive handoff folder")
+    relay_dir.add_argument("--root", required=True, help="e.g. ~/Google Drive/My Drive/neon-relay")
+    relay_dir.add_argument("--force", action="store_true", help="overwrite HANDOFF.md")
+    relay_dir.set_defaults(func=None)
 
     save = sub.add_parser("save", help="attach an answer to a relay batch")
     save.add_argument("batch")
@@ -409,6 +455,8 @@ def main() -> int:
         return 0
     if args.command == "relay":
         return create_relay(args.surface, args.prompt, args.profile, args.open_window, args.clipboard)
+    if args.command == "relay-dir":
+        return create_relay_dir(Path(args.root), args.force)
     if args.command == "save":
         path = resolve(args.batch)
         response = sys.stdin.read() if args.response == "-" else Path(args.response).expanduser().read_text(encoding="utf-8")
@@ -434,7 +482,7 @@ def main() -> int:
     if surface == "auto":
         surface, reason = recommend(args.prompt, args.confidential)
         print(f"[gemini-proxy] route={surface}: {reason}", file=sys.stderr)
-    if surface in ("app", "colab"):
+    if surface in ("app", "colab", "task"):
         return create_relay(surface, args.prompt, args.profile, args.open_window, args.clipboard)
     if args.confidential and not args.paid:
         print("gemini-proxy: --confidential needs --paid (or use app/colab with data controls checked)", file=sys.stderr)
