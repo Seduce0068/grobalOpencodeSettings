@@ -70,6 +70,7 @@ generated:
   - 承認後: 履歴 rewrite かトークン失効確認 → push。
 - [ ] WAF Managed Rules を Log から Block へ切り替える（2026-12-05 以降）
 - [ ] Muse kit Phase 0-1 の採否を判断する（2026-12-11 まで）
+  - 2026-12-04: `docs/muse-kit-catalog-eval-2026-12-04.md` に Top-MuseAi-Projects の評価を記録。カタログは発見用で、推薦としては未成熟（データ 2026-12-01 停止、逆方向 API・Bypass 系が混在）。採用候補は `muse4ai` / `muse-api` / `muse-cli` / `MuseAI-Skills` / `awesome-muse-skills`。公式 API・OAuth・MCP の範囲に限定する方針。
 
 #### 中
 
