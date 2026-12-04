@@ -94,6 +94,13 @@ generated:
   - 棚卸しはテーマ別: Antigravity/Neon、Muse、記憶・ナレッジ、ハーネス、
     品質・法規、Colab/agy。
 
+- [ ] 所有スクリプトの Rust 化パイロットを実施する
+  - 2026-12-04 に `passkey-gateway/docs/rust-conversion-assessment.md` で設計・承認済み。
+    2026-12-05 時点で `tools/ai-env/` は未作成、パイロット未着手。
+  - 最初は `ai-env inventory` と `ai-env models snapshot`。旧 Python の `--json` を
+    fixture にし、2 週間並行実行して差分を確認する。Shell と外部 skill は対象外。
+  - 新規 Python（gemini-proxy / session-links-export / jev-score）は仕様が固まるまで残す。
+
 ### 優先度: 低
 
 - [x] `~/.agents/AGENTS.md` が 15KB を超過（2026-12-03: 195行 / 15,371B）。references への分離を検討する
