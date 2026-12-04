@@ -17,11 +17,10 @@
   - 書式はグローバルTODOと同じく `進行中` / `未着手`（優先度 高 → 中 → 低）/ `完了` / `メモ` を使う。
   - 詳細な棚卸しは `docs/TASK_INVENTORY.md` 等へ分離し、`todo.md` には採用した項目を簡潔に置く。
 - サブエージェント定義: `~/.config/opencode/agents/`、コマンド: `~/.config/opencode/commands/`。
-- スキルの探索パス（opencode仕様）: グローバルは `~/.config/opencode/skills`、
-  互換で `~/.claude/skills` と `~/.agents/skills`、プロジェクトは `.opencode/skills` /
-  `.claude/skills` / `.agents/skills` 等。同一IDは後登録のソースが優先されるため、
-  意図的な上書き以外で重複IDを作らない。
-  - 個人スキルの正本は `~/.agents/skills`（`~/.config/opencode/skills` は2026-11-12に廃止）。
+- スキルの探索パス（opencode仕様）: 正本は `~/.agents/skills`。互換で `~/.claude/skills`、
+  プロジェクトは `.opencode/skills` / `.claude/skills` / `.agents/skills` 等。
+  同一IDは後登録のソースが優先されるため、意図的な上書き以外で重複IDを作らない。
+  - `~/.config/opencode/skills` は 2026-11-12 に廃止。旧複製を置かない。
 - opencode 標準スキル（`find-skills` / `opencode` / `report`）: スキルの探索・インストール、opencode本体の仕様確認、不具合報告に使う。新しいスキルのインストールはユーザー承認後に行う。
 - シェル実行ツール: `shell`（対話・検証）、`bash`（背景実行）。ファイル操作は `read` / `write` / `edit` / `glob` / `grep`、スキルは `skill`、委譲は `subagent`。
 
