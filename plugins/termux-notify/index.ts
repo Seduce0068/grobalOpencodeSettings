@@ -48,6 +48,11 @@
  * 設定変更:
  *   NOTIFICATIONS に定義を追加/削除する。定義のないイベントは無視される。
  *
+ * タイトル:
+ *   セッションタイトルは既定で通知本文へ含めない。含めるのは
+ *   OPENCODE_NOTIFY_INCLUDE_TITLE=1 を設定した場合だけ (opt-in)。
+ *   DEBUG ログには設定に関係なくタイトル・本文を出力しない。
+ *
  * ログ:
  *   失敗時は ~/.local/share/opencode/termux-notify.log へ追記する。
  *   通知失敗はセッション処理へ影響させない (fire-and-forget)。
@@ -79,6 +84,8 @@ const JOB_DIR = join(homedir(), ".local/share/opencode/termux-notify-jobs")
 const JOB_TTL_MS = 12 * 60 * 60 * 1000
 const BG_QUIET_MS = 10 * 1000
 const DEBUG = process.env.OPENCODE_NOTIFY_DEBUG === "1"
+/** セッションタイトルを通知本文へ含める opt-in スイッチ (既定は含めない)。 */
+const INCLUDE_TITLE = process.env.OPENCODE_NOTIFY_INCLUDE_TITLE === "1"
 
 interface PendingCompletion {
   eventID: string
@@ -90,6 +97,14 @@ const pendingCompletions = new Map<string, PendingCompletion>()
 const backgroundActivity = new Set<string>()
 
 type NotifyType = "start" | "complete" | "error" | "wait"
+
+/**
+ * 通知本文を組み立てる。既定では固定文言のみを返し、
+ * OPENCODE_NOTIFY_INCLUDE_TITLE=1 のときだけタイトルを後置する。
+ */
+function withTitle(base: string, title?: string): string {
+  return INCLUDE_TITLE && title ? `${base}: ${title}` : base
+}
 
 const NOTIFICATIONS: Record<string, { type: NotifyType; message: string }> = {
   "session.execution.succeeded": { type: "complete", message: "タスク完了" },
@@ -304,7 +319,7 @@ function scheduleCompletion(sessionID: string): void {
       return
     }
     if (claim(pending.eventID)) {
-      notify("complete", pending.title ? `タスク完了: ${pending.title}` : "タスク完了")
+      notify("complete", withTitle("タスク完了", pending.title))
     }
     pendingCompletions.delete(sessionID)
     backgroundActivity.delete(sessionID)
@@ -318,7 +333,8 @@ function scheduleCompletion(sessionID: string): void {
 /** notify.rs を fire-and-forget で起動する。失敗しても例外を外へ出さない。 */
 function notify(type: NotifyType, message: string): void {
   if (DEBUG) {
-    log(`sent type=${type} message=${message}`)
+    // タイトル・本文は残さず、種別と文字数だけを記録する。
+    log(`sent type=${type} chars=${message.length}`)
   }
 
   try {
@@ -421,7 +437,8 @@ async function handle(ctx: PluginContextLike, event: OpenCodeEvent): Promise<voi
     return
   }
 
-  const title = typeof session?.title === "string" ? session.title : undefined
+  const title =
+    INCLUDE_TITLE && typeof session?.title === "string" ? session.title : undefined
   const claimKey =
     typeof event.id === "string" && event.id.length > 0
       ? event.id
@@ -440,7 +457,7 @@ async function handle(ctx: PluginContextLike, event: OpenCodeEvent): Promise<voi
     return
   }
 
-  notify(mapping.type, title ? `${mapping.message}: ${title}` : mapping.message)
+  notify(mapping.type, withTitle(mapping.message, title))
 }
 
 export default Plugin.define({

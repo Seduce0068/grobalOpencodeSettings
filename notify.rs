@@ -25,6 +25,8 @@
 //! 環境変数:
 //!   OPENCODE_NOTIFY_CONFIG        設定ファイルパス (既定を上書き)
 //!   OPENCODE_NOTIFY_FOCUS_ACTION  wait通知のボタンアクション (最優先)
+//!   OPENCODE_NOTIFY_INCLUDE_TITLE 1 のとき通知本文の可変部分 (タイトル) を許可する。
+//!                                 既定では既知の固定文言だけを外部へ渡す。
 //!
 //! 信頼境界:
 //!   notify.toml と環境変数は実行ユーザー自身が管理する信頼済み入力として扱う。
@@ -69,7 +71,17 @@ impl FromStr for NotificationType {
 
 const CONFIG_PATH_ENV: &str = "OPENCODE_NOTIFY_CONFIG";
 const FOCUS_ACTION_ENV: &str = "OPENCODE_NOTIFY_FOCUS_ACTION";
+const INCLUDE_TITLE_ENV: &str = "OPENCODE_NOTIFY_INCLUDE_TITLE";
 const DEFAULT_FOCUS_ACTION: &str = "am start -n com.termux/.app.TermuxActivity";
+/// 通知本文の文字数上限 (opt-in でタイトルを含める場合もこの範囲)。
+const MAX_MESSAGE_CHARS: usize = 500;
+/// 外部へ渡してよい既定の固定文言。ここにない本文は破棄する。
+const FIXED_MESSAGES: [&str; 4] = [
+    "タスク完了",
+    "エラー発生",
+    "入力待ち (許可要求)",
+    "入力待ち (質問)",
+];
 
 /// 通知タイプごとの上書き設定 (notify.toml のセクション)。
 #[derive(Debug, Default, Deserialize)]
@@ -269,6 +281,17 @@ impl NotificationType {
         }
     }
 
+    /// タイトル等の可変部分を含まない既定の通知本文。
+    fn fixed_message(&self) -> &'static str {
+        match self {
+            NotificationType::Complete => "タスク完了",
+            NotificationType::Error => "エラー発生",
+            NotificationType::Wait => "入力待ち",
+            NotificationType::Start => "開始",
+            NotificationType::Other(_) => "通知",
+        }
+    }
+
     fn as_str(&self) -> &str {
         match self {
             NotificationType::Complete => "complete",
@@ -347,6 +370,39 @@ fn truncate_chars(text: &str, max_chars: usize) -> String {
     truncated
 }
 
+/// 通知本文へタイトル等の可変部分を含める opt-in スイッチ。
+fn include_title() -> bool {
+    env::var(INCLUDE_TITLE_ENV)
+        .map(|value| value == "1")
+        .unwrap_or(false)
+}
+
+/// 外部送信境界での本文サニタイズ。
+///
+/// 既定では既知の固定文言だけを残す。`"タスク完了: <タイトル>"` のように
+/// 後置された可変部分は破棄し、未知の本文はタイプ既定の固定文言へ置き換える。
+/// `OPENCODE_NOTIFY_INCLUDE_TITLE=1` のときだけ受け取った本文を
+/// 文字数上限までそのまま使う。
+fn sanitize_message(typ: &NotificationType, message: &str) -> String {
+    if include_title() {
+        return truncate_chars(message, MAX_MESSAGE_CHARS);
+    }
+
+    for fixed in FIXED_MESSAGES.iter().copied() {
+        if message == fixed {
+            return fixed.to_string();
+        }
+        if let Some(rest) = message.strip_prefix(fixed) {
+            // 固定文言に区切り (`: ` / `：`) が続く場合はタイトルの後置とみなす。
+            if rest.starts_with(": ") || rest.starts_with('：') {
+                return fixed.to_string();
+            }
+        }
+    }
+
+    typ.fixed_message().to_string()
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = env::args().collect();
 
@@ -369,7 +425,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let typ = positional[0].parse::<NotificationType>()?;
-    let message = truncate_chars(positional[1], 500);
+    let message = sanitize_message(&typ, positional[1]);
     let options = load_options();
 
     let config = typ.to_config(&message, &options);
