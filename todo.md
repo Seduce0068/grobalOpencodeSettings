@@ -119,6 +119,10 @@ generated:
   - 次の一手: 15 本を重複・矛盾・採用候補で整理し、`orchestrator` profile を
     3 種類のタスクで比較する。
 
+- [ ] DSH web の subagent-codex / subagent-claude-code を更新する
+  - 2026-12-05: 0.2.3-alpha.2 のままで 0.2.3-alpha.3 と非互換のため無効化される。
+    `dsh plugin allow-version` か互換版への更新が必要。
+
 ### 優先度: 低
 
 - [x] `~/.agents/AGENTS.md` が 15KB を超過（2026-12-03: 195行 / 15,371B）。references への分離を検討する
@@ -256,6 +260,13 @@ generated:
 ## 完了
 
 - [x] 完了したタスク例
+- [x] DSH をメインにし、AMD / Logfare を登録する
+  - 2026-12-05: `~/.dsh/.credentials.yaml` の `refs` に `RADEON_API_KEY` /
+    `LOGFARE_API_KEY` を保存。headless 用に `~/.dsh/patches/model-amd.yml` と
+    `model-logfare.yml` を追加し、`dsh-task.sh` の `DSH_PATCH` で切り替える。
+  - 実測: AMD 19〜90 秒、Logfare 2 分 12 秒。Logfare はツール非対応のことがある。
+  - 主作業場を Policy リポジトリにし、引き継ぎプロンプトを
+    `~/.agents/profile/handover/2026-12-05/dsh-main-handoff.md` に置いた。
 - [x] サブエージェントの一部を DSH headless へ投げられるようにする
   - 2026-12-05: `dsh-task.sh` に `DSH_PROFILE` / `DSH_JSON` / `DSH_TIMEOUT` を追加。
     headless は 10〜12 秒で応答（`opencode-go/deepseek-v4.1-flash`、Go 枠）。
