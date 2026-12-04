@@ -187,6 +187,9 @@ generated:
   - 2026-12-05: Hugging Face は `hf auth login` OAuth 完了。`/v1/models` は 200 だが、
     `chat/completions` は 402（pre-paid credits / PRO が必要）。無料のチャット推論には
     使えないため、モデル探索・データセット用途に限定。
+  - 2026-12-05: Google AI Pro の Colab 特典を実測。`colab usage` で
+    **199.76 compute units**（usage rate 0.00/hr）。Colab の GPU/TPU 用で、
+    Antigravity のモデル枠・Gemini API クレジットとは別。
   - 2026-12-05: OpenCode Go usage を実測。rolling 5%、weekly 83%、monthly 56%
     （2026-12-04T16:07Z 時点、weekly は 12-07 00:00Z リセット）。Jev 1.14 の
     systemone は Go の allowance 内で `cost=0`、`list_cost=1.709e-05`。
