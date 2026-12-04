@@ -11,6 +11,11 @@
  *
  * On desktop Linux none of the overrides are applied: Playwright resolves the
  * platform and the installed browser normally.
+ *
+ * Android/Termux has no usable Chromium sandbox, so --no-sandbox is the default
+ * when the system Chromium is used. Set CHROME_NO_SANDBOX=0 to keep the sandbox
+ * enabled; browsing may then fail on Termux. Running the browser in a container
+ * or on a desktop host is a safer alternative to disabling the sandbox.
  */
 "use strict";
 
@@ -49,9 +54,11 @@ if (process.platform === "android") {
 }
 
 const args = process.argv.slice(2);
+const useNoSandbox = process.env.CHROME_NO_SANDBOX !== "0";
 
 if (fs.existsSync(TERMUX_CHROMIUM) && !hasFlag(args, "--executable-path")) {
-  args.push("--no-sandbox", "--executable-path", TERMUX_CHROMIUM);
+  if (useNoSandbox) args.push("--no-sandbox");
+  args.push("--executable-path", TERMUX_CHROMIUM);
 }
 
 process.argv = [process.argv[0], process.argv[1], ...args];

@@ -9,6 +9,10 @@
  *
  * ASCII のみのメッセージはそのまま通す。`http.request` フックを
  * `providerID: "agentrouter"` に限定しているため、他プロバイダには影響しない。
+ *
+ * 既定では無効。`AGENTROUTER_ESCAPE_ENABLE=1` を設定したときだけフックを
+ * 登録する。コンテンツ遮断の回避はプロバイダの利用条件に反しうるため、
+ * 明示的に opt-in した場合に限り有効化する。
  */
 import { appendFileSync } from "node:fs"
 import { Plugin } from "@opencode/plugin"
@@ -70,6 +74,9 @@ function encodeUserMessages(value: unknown): unknown {
 export default Plugin.define({
   id: "agentrouter.codepoint-user-messages",
   async setup(ctx) {
+    // 既定ではフックを登録しない。有効化は明示的な opt-in に限定する。
+    if (process.env.AGENTROUTER_ESCAPE_ENABLE !== "1") return
+
     try {
       await ctx.session.hook(
         "http.request",

@@ -1,3 +1,5 @@
-c3a876827a2add2536b7efdd2b303f889a266221:.betterleaksignore:generic-credential-uri:2
+# skills テンプレートのダミー接続文字列（履歴上の誤検知）
 ee88ccd19e715a73d6a695071cd0e9d085fa55ad:skills/test-spec/templates/integration-api.md:generic-credential-uri:222
+508ff623e486ed1b3289091d3bd1c496249dcc84:skills/test-spec/templates/integration-api.md:generic-credential-uri:222
+# 旧 ignore ファイルの説明コメントに含まれた接続文字列（履歴上の誤検知）
 86534a10112e0da2f3659c39383c761e697d9209:.betterleaksignore:generic-credential-uri:2
