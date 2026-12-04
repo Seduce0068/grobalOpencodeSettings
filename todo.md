@@ -81,9 +81,11 @@ generated:
 
 #### 低
 
-- [ ] AnyDoc / Firecrawl Parse を評価する（ローカル変換 vs マネージド）
+- [x] AnyDoc / Firecrawl Parse を評価する（ローカル変換 vs マネージド）
+  - 2026-12-04: `docs/anydoc-firecrawl-parse-eval-2026-12-04.md` に評価をまとめた。既定はローカル anydoc、OCR が必要なスキャン PDF のみ条件付きで Parse。数値の再現条件と未確認事項を明記。
 - [ ] muse-tan の `x_thread.py` を単体 CLI として評価する
-- [ ] harness engineering の 8 リポジトリを学習順に試す
+- [x] harness engineering の 8 リポジトリを学習順に試す
+  - 2026-12-04: `docs/harness-engineering-learning-plan-2026-12-04.md` に学習計画を作成。教材の P01〜P08 を順に進め、P07/P08 は設計演習として代替する。
 - [ ] UserScripts fork を archive するか削除するか決める
 
 ## 完了
