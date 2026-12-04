@@ -105,7 +105,7 @@ generated:
   - 2026-12-05: `templates/antigravityignore` を追加。軽い確認は Hydrogen / Low、
     設計・監査だけ Neon / High にする。
   - `gemini-proxy.py relay-dir --root <Drive>/neon-relay` で HANDOFF / in / out を作り、
-    `relay --surface task` で Gemini アプリの Task へ渡す。
+    `relay --surface task` で Gemini アプリの Task（Gemini 4 Neon）へ渡す。
   - 記事の「カスタムエージェント 4 倍」「週次 30〜50%」は未検証。1 週間 `/usage` を
     記録して判断する。`.antigravityignore` と `useG1Credits` はローカルで確認済み。
 

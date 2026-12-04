@@ -154,7 +154,7 @@ def recommend(prompt: str, confidential: bool) -> tuple[str, str]:
     ):
         return "antigravity", "ローカルのファイルとコマンドを見る必要がある。agy をサブエージェントとして使う"
     if any(word in text for word in ["最新", "ニュース", "調べ", "検索", "web", "比較", "市場", "出典"]):
-        return "app", "Web 参照と調査が中心。Gemini アプリの人手リレーが安全で安い"
+        return "task", "Web 参照と調査。Gemini アプリの Task + Gemini 4 Neon に渡す"
     return "api", "短いテキスト処理。API が最も再現性が高い"
 
 
@@ -317,10 +317,12 @@ def create_relay(surface: str, prompt: str, profile: str, open_window: bool, cli
     STORE.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     path = STORE / f"{stamp}-{surface}-{slug(prompt)}.md"
+    model = "Gemini 4 Neon" if surface == "task" else ""
     path.write_text(
         f"# Gemini relay {surface} {stamp}\n\n"
         f"- surface: {surface}\n"
-        f"- profile: {profile or 'none'}\n"
+        + (f"- model: {model}\n" if model else "")
+        + f"- profile: {profile or 'none'}\n"
         f"- copied: {'yes' if clipboard else 'no'}\n"
         f"- created: {dt.datetime.now().astimezone().isoformat(timespec='seconds')}\n\n"
         f"## Prompt\n\n{prompt}\n",
@@ -341,7 +343,7 @@ def create_relay(surface: str, prompt: str, profile: str, open_window: bool, cli
         print(f"opened: {'yes' if opened else 'no'}")
     target = {
         "app": "Gemini app",
-        "task": "Gemini app (switch the composer to Task mode)",
+        "task": "Gemini app (select Gemini 4 Neon, then switch the composer to Task mode)",
         "colab": "Colab notebook terminal running agy",
     }[surface]
     print(

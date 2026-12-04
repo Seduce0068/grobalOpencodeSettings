@@ -3,10 +3,9 @@ description: アーキテクチャ視点のコードレビュー専門。責務�
 mode: subagent
 # この file は ~/.agents/agents から生成される。直接編集しない。
 # 正本: ~/.agents/agents/arch-reviewer.md / 上書き: ~/.agents/harness/opencode/agents.json
-model: openrouter/freecoder
-# model: nvidia/deepseek-ai/deepseek-v4.1-flash
-# model: ollama-cloud/beam
-# model: opencode/deepseek-v4.1-flash-free
+model: opencode/deepseek-v4.1-flash-free
+# model: nvidia/z-ai/glm-5.3-flash
+# model: logfare/auto
 permissions:
   - action: read
     resource: "*"
