@@ -73,6 +73,10 @@ generated:
 
 #### 中
 
+- [x] 無料・追加プロバイダと外部ハーネスを整備する
+  - 2026-12-04: `small_model` を `opencode/deepseek-v4.1-flash-free` に設定。`free-explore`（無料）と `nvidia-reviewer`（NVIDIA Kimi K3.1 Pro）を追加。Gemini の不正キーを `secrets/gemini.key` の有効キーへ差し替え。DSH `headless` と Antigravity `agy -p` の指示投入を実測。`zcode` / `qodercli` を導入（ログイン待ち）。`~/.agents/references/providers.md` に手順を記録。
+- [ ] AMD / Logfare の API キーを設定して疎通確認する（キー受領待ち）
+  - `~/.config/opencode/scripts/set-provider-keys.sh` → `check-providers.sh`
 - [ ] jarvis の `admin_token` を注入し、デプロイで fail-closed を確認する
 - [ ] `workflows` の `v1` タグを更新し、呼び出し側へ修正を反映する（承認後）
 - [x] ADR scaffold を作成する
