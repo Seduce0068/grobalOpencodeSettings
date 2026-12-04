@@ -75,6 +75,7 @@ Code Mode（`execute` 内の `tools[...]`）経由で行う。ツール名は推
 memoryは自動で想起・保存される仕組みではなく、モデルが次の基準に従って明示的に呼び出す。呼び出しは Code Mode（`execute` 内の `tools.memory`）経由とする。
 
 - 想起: セッション開始時、または過去の判断・環境が前提になりそうな場合に限り `search_nodes` を原則1回実行する。候補は `open_nodes` で本文を確認してから使う。想起内容は Runtime Proof より優先しない。
+- 過去の出来事・会話の再想起は、memory ではなく `~/.config/opencode/scripts/session-search.py` で raw log を検索する。設計は `~/.agents/references/agent-memory.md` を参照し、会話ログや進捗を memory へ複製しない。
 - 保存: 次回以降に再利用する「判断」「環境」「手順」「却下理由」に限定する。
   一時的な作業ログ・進捗・TODOの正文は保存しない（TODOは `~/.config/opencode/todo.md` が正）。
   秘密情報・認証情報・非公開URL・非公開コードは保存しない。
