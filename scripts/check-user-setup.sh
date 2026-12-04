@@ -85,6 +85,13 @@ else
   row "antigravity" "PENDING" "open the app and sign in"
 fi
 
+# Colab CLI (first successful auth creates sessions.json)
+if [ -f "$HOME/.config/colab-cli/sessions.json" ]; then
+  row "colab" "ok" "authenticated or has sessions"
+else
+  row "colab" "PENDING" "run: colab sessions (OAuth once)"
+fi
+
 # Google Cloud
 gout="$(timeout 15 gcloud auth list --format='value(account)' 2>&1 || true)"
 if printf '%s' "$gout" | grep -q .; then
