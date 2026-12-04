@@ -42,6 +42,7 @@ generated:
   - 2026-12-04: `full` は公開不可（naver は私的利用でも不可、keenable は内部利用のみ、fynd は大量利用に事前連絡）。公開用は Kagi 第一候補、Brave 次点。
   - 公開ホスト `search.serpent.pp.ua` と opencode / DSH の設定を `--profile standard` へ変更。`rustxng-search.service` は再起動済み。DSH は次回再起動で適用。
 - [ ] 秘密情報管理をローカル寄りへ移行する（第一候補: fnox + age）
+  - 2026-12-04: `fnox 1.51.0` / `age 1.4.0` をユーザー領域に導入し、ダミー秘密でプロトタイプを検証（24項目 PASS）。age 1.4 の既定 PQ 鍵は fnox で復号不可のため `-pq=false` の classic 鍵を使う。ライブ移行（実鍵・復旧演習・dsh.env import・canary・旧平文削除）は未実施。
   - 背景: `bws` のセルフホストは Enterprise のみ、`op` は完全オフライン不可。
   - 候補: fnox + age（MIT、`fnox exec` / MCP / proxy / offline cache）、SOPS + age（最小構成）、OpenBao（動的資格情報が必要な場合）。
   - 詳細: 2026-12-04 の調査メモ（`bws` / `op` / fnox / SOPS / OpenBao / Infisical / Vaultwarden の比較）。
@@ -88,7 +89,8 @@ generated:
 - [ ] muse-tan の `x_thread.py` を単体 CLI として評価する
 - [x] harness engineering の 8 リポジトリを学習順に試す
   - 2026-12-04: `docs/harness-engineering-learning-plan-2026-12-04.md` に学習計画を作成。教材の P01〜P08 を順に進め、P07/P08 は設計演習として代替する。
-- [ ] UserScripts fork を archive するか削除するか決める
+- [x] UserScripts fork を archive するか削除するか決める
+  - 2026-12-04: 判断材料を `docs/userscripts-fork-decision-2026-12-04.md` に記録。**維持**を選択（上流に無い秘密除去・CI 強化・テストがあり、参照 0 件。archive は独自価値の還元/退避後、削除は非推奨）。
 
 ## 完了
 
