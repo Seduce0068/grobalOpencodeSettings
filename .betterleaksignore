@@ -1,8 +1,8 @@
 # 履歴上の誤検知だけを commit:path:rule:line の完全一致で抑制する。
 # 2026-12-04 に現行 betterleaks で再検出し、3 件とも現在も必要なことを確認した。
 # skills テンプレートのダミー接続文字列（localhost のため実値ではない）
-ee88ccd19e715a73d6a695071cd0e9d085fa55ad:skills/test-spec/templates/integration-api.md:generic-credential-uri:222
-508ff623e486ed1b3289091d3bd1c496249dcc84:skills/test-spec/templates/integration-api.md:generic-credential-uri:222
-# 旧 ignore ファイルの説明コメントに含まれた接続文字列（履歴上の誤検知）
-86534a10112e0da2f3659c39383c761e697d9209:.betterleaksignore:generic-credential-uri:2
+ab530bb226604209305c00c280bf51c9fa8d53fa:skills/test-spec/templates/integration-api.md:generic-credential-uri:222
+c1b070090ce34b85bf081a1c30c1f45fb201e622:skills/test-spec/templates/integration-api.md:generic-credential-uri:222
+# 旧 ignore ファイルの説明コメント（履歴上の誤検知）
+e3685e0f0e9bc2acda1b6b1402a0d5bf744e7162:.betterleaksignore:generic-credential-uri:2
 # service.json の generic-password は実値のため抑制しない（ローテーションと履歴 purge で対応）。
