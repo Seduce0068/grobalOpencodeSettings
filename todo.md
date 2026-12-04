@@ -73,6 +73,17 @@ generated:
     通知」「90 日超の低頻度項目」。削減はバックアップを取ってから行う。
 - [ ] 動画ワークフロー（gflow-cli + Colab + Editroom）を小規模検証する
   - 制約: Editroom は Mac 限定、Flow はクレジット制、`gflow-cli` は Google 非公認。
+  - 2026-12-05: Colab の全ランタイムに `agy` 1.5.5 が同梱済み（無料枠を含む）。
+    動画ジョブの依存導入やノートブック操作は、Colab UI の `agy` に任せられる。
+    ただし認証はランタイムごとで、`colab exec` からは OAuth を完了できない。
+- [ ] Colab の `agy` にサインインし、T4 で小規模検証する（ユーザー操作）
+  - 背景: 2026-12-02 に Colab 全プランへ Antigravity CLI が同梱された。
+    無料は Gemini 4 Hydrogen、Google AI Pro / Ultra は Carbon・Neon・Orchestrator。
+    Colab の計算資源と Antigravity のモデル枠は別。
+  - 手順: Colab で T4 に接続 → ターミナルで `agy` → Google OAuth でサインイン
+    （データ収集の同意はオフ）→ 小さなノートブック操作を依頼 → `colab stop`。
+  - 注意: 無料枠の SSH・リモートデスクトップは規約違反。OAuth トークンを VM から
+    持ち出さない。`~/.gemini` の自作ファイルはランタイム終了で消える。
 - [ ] タスクD
 
 ### 優先度: 低
