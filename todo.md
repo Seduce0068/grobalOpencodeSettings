@@ -29,6 +29,9 @@ generated:
   - 2026-11-22 14:50 に p4 削除・EFI/Microsoft 削除・update-grub を実行。15:03 にユーザーが再起動し、BootCurrent=0005 / root rw / dmesg エラー0 / サービス active を確認。
   - 2026-11-22 19:44 に GParted Live USB で p7 を左移動＋拡張（596.9G → 930.2G、333GiB の空きを統合）。19:59 に確認: ルート 520G/915G・60%、未割当なし。当初の目的を完全達成。
   - 実証レポート: passkey-gateway/docs/boot-readiness-report-20261122.md
+- [ ] `~/.config/opencode/service.json` の 43 文字パスワードをローテーションし、履歴から purge する
+  - 背景: Betterleaks が private リポジトリの履歴で `generic-password` を検出。ignore には戻さない。
+  - 手順: サービスの特定 → 値のローテーション → `git filter-repo` で履歴消去 → force push（承認後）。
 - [ ] タスクC
 
 ### 優先度: 中
@@ -37,6 +40,17 @@ generated:
   - 背景: 2026-12-03 に `rustxng` MCP を opencode / DSH へ `--profile full` で接続。§16 は私的利用のみ許可。
   - 2026-12-04: `full` は公開不可（naver は私的利用でも不可、keenable は内部利用のみ、fynd は大量利用に事前連絡）。公開用は Kagi 第一候補、Brave 次点。
   - 公開ホスト `search.serpent.pp.ua` と opencode / DSH の設定を `--profile standard` へ変更。`rustxng-search.service` は再起動済み。DSH は次回再起動で適用。
+- [ ] 秘密情報管理をローカル寄りへ移行する（第一候補: fnox + age）
+  - 背景: `bws` のセルフホストは Enterprise のみ、`op` は完全オフライン不可。
+  - 候補: fnox + age（MIT、`fnox exec` / MCP / proxy / offline cache）、SOPS + age（最小構成）、OpenBao（動的資格情報が必要な場合）。
+  - 詳細: 2026-12-04 の調査メモ（`bws` / `op` / fnox / SOPS / OpenBao / Infisical / Vaultwarden の比較）。
+- [ ] Gemini Notebook MCP をエージェント補助前提で導入する
+  - 背景: 公式 MCP `https://notebook.googleapis.com/mcp`。個人 Google アカウント限定、Workspace 不可。
+  - 手順: GCP プロジェクト → Notebook API 有効化 → `notebook` スコープ ADC → MCP 設定 → 疎通確認。
+- [ ] Muse の定期タスクの状態ファイル肥大化を監査する
+  - 背景: `seen.md` 493KB → 17KB（96.6% 削減）の実例。異種モデル監査と「1 イン 1 アウト」で整理する。
+- [ ] 動画ワークフロー（gflow-cli + Colab + Editroom）を小規模検証する
+  - 制約: Editroom は Mac 限定、Flow はクレジット制、`gflow-cli` は Google 非公認。
 - [ ] タスクD
 
 ### 優先度: 低
@@ -52,5 +66,10 @@ generated:
 ## メモ
 
 - 補足事項や気づきをここに書く。
+- 2026-12-04: 全個人リポジトリ監査の残り 23 項目は
+  `/home/koppe/document/deepseek-harness/default-workspace/todo.md` に証跡付きで保管。
+  第 5 波まで完了し、承認待ち・ユーザー操作待ち・大規模設計に分類済み。
+- 2026-12-04: X 投稿レビューで得た実行可能項目（fnox、Gemini Notebook MCP、
+  Muse 状態ファイル、動画ワークフロー）は上の「未着手」に追加した。
 - 2026-12-01: opencode-go の `hungerg-free` が廃止（410）し、無料代替に選んだ `hy4-flash-free` も Go プラン非収録（400）だった。Go の収録モデルは `GET https://opencode.ai/inference/go/openai/v1/models` が正本（2026-12-01 の chat は deepseek-v4.1-flash / beam-free / iceman-contributor-free / step-5 / hy4-flash の5件）。DSH の既定は `deepseek-v4.1-flash` に変更し、両ホームのモデル表から廃止 ID を除去した。台帳は `~/.agents/references/model-registry/` を更新。
 - 2026-11-18: Windows 削除手順のクロスレビューを実施（セキュリティ / アーキテクチャ / 運用の3視点、全員がマージブロック判定）。詳細は [review-report-windows-removal.md](review-report-windows-removal.md) を参照。削除は未実行。
