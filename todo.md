@@ -29,7 +29,8 @@ generated:
   - 2026-11-22 14:50 に p4 削除・EFI/Microsoft 削除・update-grub を実行。15:03 にユーザーが再起動し、BootCurrent=0005 / root rw / dmesg エラー0 / サービス active を確認。
   - 2026-11-22 19:44 に GParted Live USB で p7 を左移動＋拡張（596.9G → 930.2G、333GiB の空きを統合）。19:59 に確認: ルート 520G/915G・60%、未割当なし。当初の目的を完全達成。
   - 実証レポート: passkey-gateway/docs/boot-readiness-report-20261122.md
-- [ ] `~/.config/opencode/service.json` の 43 文字パスワードをローテーションし、履歴から purge する
+- [x] `~/.config/opencode/service.json` の 43 文字パスワードをローテーションし、履歴から purge する
+  - 2026-12-04: 43 文字の URL-safe パスワードへローテーションし、`service.json` を Git 履歴から除去して force push。`betterleaks git` は 0 件。サービス再起動で新パスワードが反映される。
   - 背景: Betterleaks が private リポジトリの履歴で `generic-password` を検出。ignore には戻さない。
   - 手順: サービスの特定 → 値のローテーション → `git filter-repo` で履歴消去 → force push（承認後）。
 - [ ] タスクC
@@ -63,7 +64,8 @@ generated:
 
 #### 高
 
-- [ ] passkey-gateway の未 push 分を整理する（80+ commits ahead、履歴に 43 文字トークン）
+- [x] passkey-gateway の未 push 分を整理する（80+ commits ahead、履歴に 43 文字トークン）
+  - 2026-12-04: 承認に基づき `inbox/dsh-launch-url-web.txt` を全履歴から除去し、force push。`.betterleaksignore` に誤検知5件を記録。トークンの失効はサービス未特定のため未実施。
   - 承認後: 履歴 rewrite かトークン失効確認 → push。
 - [ ] WAF Managed Rules を Log から Block へ切り替える（2026-12-05 以降）
 - [ ] Muse kit Phase 0-1 の採否を判断する（2026-12-11 まで）
