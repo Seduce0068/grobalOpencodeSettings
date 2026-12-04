@@ -109,6 +109,16 @@ generated:
   - 記事の「カスタムエージェント 4 倍」「週次 30〜50%」は未検証。1 週間 `/usage` を
     記録して判断する。`.antigravityignore` と `useG1Credits` はローカルで確認済み。
 
+- [ ] ハーネス設計の検討調査を棚卸しする
+  - 2026-12-05: 対象は `document/deepseek-harness/default-workspace/docs/` の
+    `*harness*.md` 15 本。索引と作業仮説を Policy の
+    `notes/2026-12-05-harness-orchestration-hypothesis.md` に置いた。
+  - 仮説: オーケストレーターは Gemini（Task + Gemini 4 Neon / Antigravity Neon）。
+    Claude の役割は未定（レビュー・推敲・リリーフ候補）、GPT は未契約。
+    親（Go）は実行・統合・最終検証に残す。
+  - 次の一手: 15 本を重複・矛盾・採用候補で整理し、`orchestrator` profile を
+    3 種類のタスクで比較する。
+
 ### 優先度: 低
 
 - [x] `~/.agents/AGENTS.md` が 15KB を超過（2026-12-03: 195行 / 15,371B）。references への分離を検討する

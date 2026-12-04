@@ -67,6 +67,12 @@ PROFILES = {
         "Return only JSON that matches the requested schema. No prose outside the JSON. If a value is "
         "unknown, use null rather than guessing."
     ),
+    "orchestrator": (
+        "You are the orchestrator. Decompose the goal into independent work packages. For each package, "
+        "state the worker (free-explore, nvidia-fast, amd-long-context, Antigravity, Colab, or a human), "
+        "the inputs, the expected output, and how to verify it. Keep the plan minimal and ordered. "
+        "Do not write production code. Call out assumptions and the first failing check."
+    ),
 }
 
 
@@ -318,6 +324,7 @@ def create_relay(surface: str, prompt: str, profile: str, open_window: bool, cli
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     path = STORE / f"{stamp}-{surface}-{slug(prompt)}.md"
     model = "Gemini 4 Neon" if surface == "task" else ""
+    instruction = PROFILES.get(profile, "")
     path.write_text(
         f"# Gemini relay {surface} {stamp}\n\n"
         f"- surface: {surface}\n"
@@ -325,10 +332,12 @@ def create_relay(surface: str, prompt: str, profile: str, open_window: bool, cli
         + f"- profile: {profile or 'none'}\n"
         f"- copied: {'yes' if clipboard else 'no'}\n"
         f"- created: {dt.datetime.now().astimezone().isoformat(timespec='seconds')}\n\n"
-        f"## Prompt\n\n{prompt}\n",
+        + (f"## System instruction\n\n{instruction}\n\n" if instruction else "")
+        + f"## Prompt\n\n{prompt}\n",
         encoding="utf-8",
     )
-    copied = copy_to_clipboard(prompt) if clipboard else ""
+    clipboard_text = f"{instruction}\n\n{prompt}" if instruction else prompt
+    copied = copy_to_clipboard(clipboard_text) if clipboard else ""
     opened = False
     if open_window:
         opened = open_url(
