@@ -38,3 +38,6 @@ opencode.jsonc
 
 # 手動バックアップ（秘密ではないがリポジトリ外で管理）
 *.bak-*
+
+# API keys for custom providers (never commit)
+secrets/
