@@ -256,6 +256,12 @@ generated:
 ## 完了
 
 - [x] 完了したタスク例
+- [x] サブエージェントの一部を DSH headless へ投げられるようにする
+  - 2026-12-05: `dsh-task.sh` に `DSH_PROFILE` / `DSH_JSON` / `DSH_TIMEOUT` を追加。
+    headless は 10〜12 秒で応答（`opencode-go/deepseek-v4.1-flash`、Go 枠）。
+  - `trial` は 120 秒応答なし、`agentrouter` は headless アプリではない。
+    headless の agent preset は未活性なので、レビューは opencode の無料ワーカーへ。
+  - 使い分け: DSH のセッション・スキル・権限が要るときだけ。量産は無料ワーカー。
 - [x] lint/CI gate を他リポジトリへ展開する
   - 2026-12-05: `scripts/repo-gate-audit.sh` で 31 リポジトリを棚卸し。
     コード系は `Seduce0068/workflows` の再利用ゲートに集約済み。文書ゲートの穴は
