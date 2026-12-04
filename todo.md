@@ -74,6 +74,8 @@ generated:
 
 #### 中
 
+- [x] 残作業をエージェント実行・ユーザー操作待ち・承認待ちに再分類する
+  - 2026-12-05: `docs/remaining-work-classification-2026-12-05.md` に分類表、ユーザー操作コマンド、受入条件、承認待ちを記録。AMD/Logfare キー、zcode/qoder ログイン、サービス再起動、GUI 再撮影を1つのチェックリストに集約。
 - [ ] 反復する注意書きを lint / test / CI gate へ移す監査を行う
   - 対象: `~/.agents/AGENTS.md` と各リポジトリの `AGENTS.md`。同じ指摘が2回出た規則を列挙し、機械化できるものをゲートへ移す。判断が必要なものだけチェックリスト化。考え方は `~/.agents/references/harness-codebase-quality.md`。
 - [x] 無料・追加プロバイダと外部ハーネスを整備する
