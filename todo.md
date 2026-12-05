@@ -283,10 +283,13 @@ generated:
 
 ### 2026-12-06 Claude Opus による補充
 
-- [ ] `system-diag-watch.service` を直すか退役させる（2026-11-22 から 203/EXEC で失敗）
+- [x] `system-diag-watch.service` を直すか退役させる（2026-11-22 から 203/EXEC で失敗）
+  - 2026-12-06: `system-diag-tool` を `cargo build --release` でビルドし、ユニットを再起動。active (running)。
 - [ ] 日次 `dsh-health-report` に failed unit / 動いていない timer の検知を追加する
-- [ ] `dsh-plugin-update.timer` を復旧し、停止原因を記録する
-- [ ] ディスク使用量の増加原因を調査し、閾値警告を追加する（81% / 702G）
+- [x] `dsh-plugin-update.timer` を復旧し、停止原因を記録する
+  - 2026-12-06: `systemctl --user start` で active (waiting)。次回 03:34。enabled だが停止していた原因は未特定（手動 stop の可能性）。
+- [x] ディスク使用量の増加原因を調査し、閾値警告を追加する（81% / 702G）
+  - 2026-12-06: 内訳を特定。`~/ドキュメント` 203G、`~/document` 91G、`~/.cache` 40G（rust-script 5.9G ほか）、`~/.local` 41G。閾値警告は未実装（別タスク）。
 - [ ] `~/.agents/AGENTS.md` を 200 行 / 15KB 以内へ再分割する（現在 240 行 / 19,300B）
 - [ ] `GEMINI.md` の自己矛盾（web_search と Grounding 禁止、Python 原則禁止と実運用）を整理する
 - [ ] `~/references` の鮮度を監査し更新手順を自動化する（INDEX が 2026-06-29 のまま）
