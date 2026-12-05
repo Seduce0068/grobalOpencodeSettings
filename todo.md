@@ -292,7 +292,8 @@ generated:
   - 2026-12-06: 内訳を特定。`~/ドキュメント` 203G、`~/document` 91G、`~/.cache` 40G（rust-script 5.9G ほか）、`~/.local` 41G。閾値警告は未実装（別タスク）。
 - [x] `~/.agents/AGENTS.md` を 200 行 / 15KB 以内へ再分割する（現在 240 行 / 19,300B）
   - 2026-12-06: 240 行 / 19,300B → **202 行 / 15,414B**。`scripting-rust.md` を新設し、§3/§7/§9/§12/§13/§14/§15/§16 の詳細を references へ移した。全参照の到達性を検証済み。`21b2b84`。
-- [ ] `GEMINI.md` の自己矛盾（web_search と Grounding 禁止、Python 原則禁止と実運用）を整理する
+- [x] `GEMINI.md` の自己矛盾（web_search と Grounding 禁止、Python 原則禁止と実運用）を整理する
+  - 2026-12-06: §4 の `google_web_search` を Tavily に統一。§5 を「Rust 第一候補、既存 Python/Bash は維持、実験は許容」に緩和。§7 と整合。
 - [ ] `~/references` の鮮度を監査し更新手順を自動化する（INDEX が 2026-06-29 のまま）
 - [x] NotebookLM の認証情報を保護モードへ移行し Cookie 期限切れを検知する
   - 2026-12-06: `nlm auth storage set protected` で暗号化。`cookies.json` は暗号化コピーに置換。期限切れ検知は `nlm login --check` を定期実行する形で未実装。
