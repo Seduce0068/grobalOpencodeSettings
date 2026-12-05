@@ -57,7 +57,11 @@ generated:
   - 背景: `bws` のセルフホストは Enterprise のみ、`op` は完全オフライン不可。
   - 候補: fnox + age（MIT、`fnox exec` / MCP / proxy / offline cache）、SOPS + age（最小構成）、OpenBao（動的資格情報が必要な場合）。
   - 詳細: 2026-12-04 の調査メモ（`bws` / `op` / fnox / SOPS / OpenBao / Infisical / Vaultwarden の比較）。
-- [ ] Gemini Notebook MCP をエージェント補助前提で導入する
+- [x] Gemini Notebook MCP をエージェント補助前提で導入する
+  - 2026-12-06: `notebooklm-mcp-cli 0.16.10` を pipx で導入。`nlm login` で
+    OAuth 認証（Cookie 46 + CSRF）、DSH の profile に `mcp-notebooklm`（stdio）を追加。
+    55 ツールが使える（notebook / source / chat / studio / research / 共有）。
+    認証情報は `~/.notebooklm-mcp-cli/profiles/default`（保護は `nlm auth storage set protected`）。
   - 背景: 公式 MCP `https://notebook.googleapis.com/mcp`。個人 Google アカウント限定、Workspace 不可。
   - 手順: GCP プロジェクト → Notebook API 有効化 → `notebook` スコープ ADC → MCP 設定 → 疎通確認。
 - [ ] Muse の定期タスクの状態ファイル肥大化を監査する
