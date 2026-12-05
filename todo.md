@@ -162,6 +162,10 @@ generated:
     `scripts/okf-validate.rs`（必須キー・RFC 3339 オフセット・tags・型・
     予約ファイルの形）を追加し、pre-commit と AGENTS.md の検証手順へ接続。
     58 文書 OK、markdownlint 0、`f8a5ab7` を push。他リポジトリは未着手。
+  - 2026-12-06: ゲート化の棚卸し。Policy は okf-validate + markdownlint + pre-commit が稼働。
+    passkey-gateway / agents / 各個人リポジトリは secret-gates + rust-gates へ委譲済みだが、
+    OKF 相当の文書ゲートは未展開。次の対象は agents（AGENTS.md の 12,000 トークン上限）と
+    passkey-gateway（docs/ のリンク検証）。
 - [x] 無料・追加プロバイダと外部ハーネスを整備する
   - 2026-12-04: `small_model` を `opencode/deepseek-v4.1-flash-free` に設定。
     `free-explore`（無料）と `nvidia-reviewer`（NVIDIA Kimi K3.1 Pro）を追加。
