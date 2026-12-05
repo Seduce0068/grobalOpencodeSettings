@@ -275,6 +275,9 @@ generated:
 
 ## 完了
 
+- [x] mcp-relay 全 MCP 集約ハブの設計ノートを作成（`2026-12-06-mcp-relay-hub-design.md`、4 要件 + R4 指摘 4 件） — 2026-12-06
+
+
 - [x] Policy_discussion_casualconversation の最適化（ローカルパス 24 件、外部リンク 10 件、okf-validate 拡張、todo.md 215 件をアーカイブ） — 2026-12-05
 - [x] GitHub アカウント Seduce0068 の最適化（Description 7 件、Topics 15 件、CI 4 リポジトリ、プロフィール作成） — 2026-12-05
 - [x] ~/.agents/AGENTS.md に memory MCP の参照起点を追記 — 2026-12-05
