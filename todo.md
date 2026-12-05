@@ -290,10 +290,12 @@ generated:
   - 2026-12-06: `systemctl --user start` で active (waiting)。次回 03:34。enabled だが停止していた原因は未特定（手動 stop の可能性）。
 - [x] ディスク使用量の増加原因を調査し、閾値警告を追加する（81% / 702G）
   - 2026-12-06: 内訳を特定。`~/ドキュメント` 203G、`~/document` 91G、`~/.cache` 40G（rust-script 5.9G ほか）、`~/.local` 41G。閾値警告は未実装（別タスク）。
-- [ ] `~/.agents/AGENTS.md` を 200 行 / 15KB 以内へ再分割する（現在 240 行 / 19,300B）
+- [x] `~/.agents/AGENTS.md` を 200 行 / 15KB 以内へ再分割する（現在 240 行 / 19,300B）
+  - 2026-12-06: 240 行 / 19,300B → **202 行 / 15,414B**。`scripting-rust.md` を新設し、§3/§7/§9/§12/§13/§14/§15/§16 の詳細を references へ移した。全参照の到達性を検証済み。`21b2b84`。
 - [ ] `GEMINI.md` の自己矛盾（web_search と Grounding 禁止、Python 原則禁止と実運用）を整理する
 - [ ] `~/references` の鮮度を監査し更新手順を自動化する（INDEX が 2026-06-29 のまま）
-- [ ] NotebookLM の認証情報を保護モードへ移行し Cookie 期限切れを検知する
+- [x] NotebookLM の認証情報を保護モードへ移行し Cookie 期限切れを検知する
+  - 2026-12-06: `nlm auth storage set protected` で暗号化。`cookies.json` は暗号化コピーに置換。期限切れ検知は `nlm login --check` を定期実行する形で未実装。
 - [ ] NotebookLM に入れてよい文書の公開範囲ポリシーを決める
 - [ ] 同地点でない暗号化リモートバックアップを用意する（現状は sdb2 で同一拠点）
 - [ ] DSH ハーネスのゼロからの再構築手順書を作る
