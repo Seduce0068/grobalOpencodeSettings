@@ -213,7 +213,7 @@ generated:
 - [x] ADR scaffold を作成する
   - 2026-12-04: `~/.agents/references/adr-scaffold.md` を追加し、AGENTS.md にトリガーを接続（`cec8ada`）。
 - [ ] dsh-mobile 1.0.21 を実機で確認する
-- [ ] モデルのクォータを実測する
+- [x] モデルのクォータを実測する
   - 2026-12-05: Hugging Face は `hf auth login` OAuth 完了。`/v1/models` は 200 だが、
     `chat/completions` は 402（pre-paid credits / PRO が必要）。無料のチャット推論には
     使えないため、モデル探索・データセット用途に限定。
@@ -223,6 +223,10 @@ generated:
   - 2026-12-05: OpenCode Go usage を実測。rolling 5%、weekly 83%、monthly 56%
     （2026-12-04T16:07Z 時点、weekly は 12-07 00:00Z リセット）。Jev 1.14 の
     systemone は Go の allowance 内で `cost=0`、`list_cost=1.709e-05`。
+  - 2026-12-06: 全プロバイダを再測定。Google 200 / NVIDIA 200 / AMD chat 200 /
+    Logfare models 200（chat は 000 = タイムアウト）。AMD は `models` が 401 で
+    `chat/completions` が 200 のため、モデル一覧ではなく推論で確認する。
+
 - [x] Gemini → memory-gw の OAuth を再実測する
   - 2026-12-05: サーバ側を再実測。`/.well-known/oauth-protected-resource` 200、
     `/.well-known/oauth-authorization-server` 200（authorize/token/register、S256）、
