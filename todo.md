@@ -100,6 +100,9 @@ generated:
   - 最初は `ai-env inventory` と `ai-env models snapshot`。旧 Python の `--json` を
     fixture にし、2 週間並行実行して差分を確認する。Shell と外部 skill は対象外。
   - 新規 Python（gemini-proxy / session-links-export / jev-score）は仕様が固まるまで残す。
+  - 2026-12-06: 前提が崩れている。設計書が対象とする `ai-env-inventory.py` と
+    `model-catalog-snapshot.py` がホスト上に存在しない（`find` で 0 件）。設計時の
+    スクリプトが移動・削除された可能性。再開には対象の再特定が必要。
 
 - [ ] Antigravity の 5 時間・週次枠を守る運用を試す
   - 2026-12-05: `templates/antigravityignore` を追加。軽い確認は Hydrogen / Low、
