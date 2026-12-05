@@ -295,6 +295,8 @@ generated:
 - [x] `GEMINI.md` の自己矛盾（web_search と Grounding 禁止、Python 原則禁止と実運用）を整理する
   - 2026-12-06: §4 の `google_web_search` を Tavily に統一。§5 を「Rust 第一候補、既存 Python/Bash は維持、実験は許容」に緩和。§7 と整合。
 - [ ] `~/references` の鮮度を監査し更新手順を自動化する（INDEX が 2026-06-29 のまま）
+  - 2026-12-06: 実測。`INDEX.md` は手動生成で、生成スクリプトは存在しない。8.4GB、`SKILL.md` 40 件。
+    自動化には SKILL.md を走査してツリーを再生成するスクリプトが必要。
 - [x] NotebookLM の認証情報を保護モードへ移行し Cookie 期限切れを検知する
   - 2026-12-06: `nlm auth storage set protected` で暗号化。`cookies.json` は暗号化コピーに置換。期限切れ検知は `nlm login --check` を定期実行する形で未実装。
 - [ ] NotebookLM に入れてよい文書の公開範囲ポリシーを決める
