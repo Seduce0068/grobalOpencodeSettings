@@ -12,8 +12,6 @@ generated:
 
 ## 進行中
 
-- [ ] タスクA
-- [ ] タスクB
 
 ## 未着手
 
@@ -44,7 +42,6 @@ generated:
     整理は sudo と方針判断が必要。
   - 背景: Betterleaks が private リポジトリの履歴で `generic-password` を検出。ignore には戻さない。
   - 手順: サービスの特定 → 値のローテーション → `git filter-repo` で履歴消去 → force push（承認後）。
-- [ ] タスクC
 
 ### 優先度: 中
 
@@ -84,7 +81,6 @@ generated:
     （データ収集の同意はオフ）→ 小さなノートブック操作を依頼 → `colab stop`。
   - 注意: 無料枠の SSH・リモートデスクトップは規約違反。OAuth トークンを VM から
     持ち出さない。`~/.gemini` の自作ファイルはランタイム終了で消える。
-- [ ] タスクD
 
 - [ ] セッション由来の X リンクと文書を棚卸しする
   - 2026-12-05: 2026-12-02〜05 のセッションから X 103 件（ユーザー投入 90 件）と
@@ -104,20 +100,33 @@ generated:
 - [ ] Antigravity の 5 時間・週次枠を守る運用を試す
   - 2026-12-05: `templates/antigravityignore` を追加。軽い確認は Hydrogen / Low、
     設計・監査だけ Neon / High にする。
+  - 2026-12-05: `.antigravityignore` を主作業場（Policy リポジトリ）へ配置（ac2ba4a、push 済み）。
+    記録先 `~/.local/share/agy-usage-log/`（README と本日分の雛形）を作成。
+    agy セッション起動自体が枠を消すかは未確認のため、エージェントの勝手な起動はしない。
+    初回 `/usage` はユーザー操作で記録する。
+  - 2026-12-05 訂正: `agy usage --json` は **CLI サブコマンドとして存在**した
+    （前回「TUI 内スラッシュコマンド」と記録したのは誤り）。`agy-usage-log.py` で
+    自動記録に置き換えた。実測: Gemini weekly 99.7%（reset 12-11）、5h 99.9%、
+    Claude/GPT 100%（未使用）。ACP 実証 1 回（入力 25,120 トークン）で約 0.3% 消費。
+    クォータは 2 グループ（Gemini 系 / Claude・GPT）× weekly・5h の 4 バケット。
   - `gemini-proxy.py relay-dir --root <Drive>/neon-relay` で HANDOFF / in / out を作り、
     `relay --surface task` で Gemini アプリの Task（Gemini 4 Neon）へ渡す。
   - 記事の「カスタムエージェント 4 倍」「週次 30〜50%」は未検証。1 週間 `/usage` を
     記録して判断する。`.antigravityignore` と `useG1Credits` はローカルで確認済み。
 
-- [ ] ハーネス設計の検討調査を棚卸しする
+- [x] ハーネス設計の検討調査を棚卸しする（2026-12-05 完了）
   - 2026-12-05: 対象は `document/deepseek-harness/default-workspace/docs/` の
     `*harness*.md` 15 本。索引と作業仮説を Policy の
     `notes/2026-12-05-harness-orchestration-hypothesis.md` に置いた。
   - 仮説: オーケストレーターは Gemini（Task + Gemini 4 Neon / Antigravity Neon）。
     Claude の役割は未定（レビュー・推敲・リリーフ候補）、GPT は未契約。
     親（Go）は実行・統合・最終検証に残す。
-  - 次の一手: 15 本を重複・矛盾・採用候補で整理し、`orchestrator` profile を
-    3 種類のタスクで比較する。
+  - 2026-12-05 棚卸し完了: 重複 P1〜P10・不整合 V2〜V10（V1 は誤検知）を原文照合し、
+    Policy の `notes/2026-12-05-harness-docs-consolidation.md` に統合（e76dc43、push 済み）。
+    採用候補 9 件、保留 6 件、Gemini 役割表（仮説）と次の 3 タスクを確定。
+    15 本からオーケストレーションの直接記述は無し（P6）— 役割表は比較試験で判断する。
+  - 残: 次の 3 タスク（共通定義の作成と 15 本の差し替え / V8・V9・V10 の修正 /
+    オーケストレーター比較試験）。詳細は Policy の `todo.md` と棚卸し Note を参照。
 
 - [ ] DSH web の subagent-codex / subagent-claude-code を更新する
   - 2026-12-05: 0.2.3-alpha.2 のままで 0.2.3-alpha.3 と非互換のため無効化される。
@@ -127,7 +136,6 @@ generated:
 
 - [x] `~/.agents/AGENTS.md` が 15KB を超過（2026-12-03: 195行 / 15,371B）。references への分離を検討する
   - 2026-12-04: 197行 / 14,728B を確認。200 行 / 15 KB の目安内のため完了。
-- [ ] タスクE
 
 ### 2026-12-04 セッション由来
 
@@ -258,6 +266,14 @@ generated:
   - 2026-12-04: 判断材料を `docs/userscripts-fork-decision-2026-12-04.md` に記録。**維持**を選択（上流に無い秘密除去・CI 強化・テストがあり、参照 0 件。archive は独自価値の還元/退避後、削除は非推奨）。
 
 ## 完了
+
+- [x] Policy_discussion_casualconversation の最適化（ローカルパス 24 件、外部リンク 10 件、okf-validate 拡張、todo.md 215 件をアーカイブ） — 2026-12-05
+- [x] GitHub アカウント Seduce0068 の最適化（Description 7 件、Topics 15 件、CI 4 リポジトリ、プロフィール作成） — 2026-12-05
+- [x] ~/.agents/AGENTS.md に memory MCP の参照起点を追記 — 2026-12-05
+- [x] ハーネス最小行動回帰テスト（5 ケース）の定義書を作成 — 2026-12-05
+- [x] gpui-task-manager と openIllustration の履歴から大容量を削除（104MB→24MB、703MB→6.6MB） — 2026-12-05
+- [x] openclaw-workspace にシークレットスキャン CI を追加 — 2026-12-05
+
 
 - [x] 完了したタスク例
 - [x] DSH をメインにし、AMD / Logfare を登録する
