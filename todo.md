@@ -280,6 +280,24 @@ generated:
 - [x] UserScripts fork を archive するか削除するか決める
   - 2026-12-04: 判断材料を `docs/userscripts-fork-decision-2026-12-04.md` に記録。**維持**を選択（上流に無い秘密除去・CI 強化・テストがあり、参照 0 件。archive は独自価値の還元/退避後、削除は非推奨）。
 
+
+### 2026-12-06 Claude Opus による補充
+
+- [ ] `system-diag-watch.service` を直すか退役させる（2026-11-22 から 203/EXEC で失敗）
+- [ ] 日次 `dsh-health-report` に failed unit / 動いていない timer の検知を追加する
+- [ ] `dsh-plugin-update.timer` を復旧し、停止原因を記録する
+- [ ] ディスク使用量の増加原因を調査し、閾値警告を追加する（81% / 702G）
+- [ ] `~/.agents/AGENTS.md` を 200 行 / 15KB 以内へ再分割する（現在 240 行 / 19,300B）
+- [ ] `GEMINI.md` の自己矛盾（web_search と Grounding 禁止、Python 原則禁止と実運用）を整理する
+- [ ] `~/references` の鮮度を監査し更新手順を自動化する（INDEX が 2026-06-29 のまま）
+- [ ] NotebookLM の認証情報を保護モードへ移行し Cookie 期限切れを検知する
+- [ ] NotebookLM に入れてよい文書の公開範囲ポリシーを決める
+- [ ] 同地点でない暗号化リモートバックアップを用意する（現状は sdb2 で同一拠点）
+- [ ] DSH ハーネスのゼロからの再構築手順書を作る
+- [ ] 行動回帰テスト 5 ケースを定期実行に組み込む
+- [ ] 2026-12-07 に初回実行される 4 timer の結果を確認する
+- [ ] Tavily / Exa / Context7 の残クレジット記録とログローテーションを追加する
+
 ## 完了
 
 - [x] mcp-relay 全 MCP 集約ハブの設計ノートを作成（`2026-12-06-mcp-relay-hub-design.md`、4 要件 + R4 指摘 4 件） — 2026-12-06
