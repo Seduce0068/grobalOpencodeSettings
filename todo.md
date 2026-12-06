@@ -101,7 +101,12 @@ generated:
   - 棚卸しはテーマ別: Antigravity/Neon、Muse、記憶・ナレッジ、ハーネス、
     品質・法規、Colab/agy。
 
-- [ ] 所有スクリプトの Rust 化パイロットを実施する
+- [x] 所有スクリプトの Rust 化パイロットを実施する
+  - Phase 1（2026-12-06）: `tools/ai-env` に `models snapshot` / `inventory` / `references` を実装。
+    テスト 18 件、clippy 0。`/home/koppe/references/INDEX.md` を自動生成（40 SKILL.md）。
+  - **Phase 2（2026-12-06）**: `ai-env signals` を追加し、`ai-env-signal-scan.py` を移植。
+    同一ネットワークで **Python 10.5 秒 → Rust 5.2 秒**。digest は 15 releases / 3 issues。
+    テスト 21 件、clippy 0。
   - 2026-12-04 に `passkey-gateway/docs/rust-conversion-assessment.md` で設計・承認済み。
     2026-12-05 時点で `tools/ai-env/` は未作成、パイロット未着手。
   - 最初は `ai-env inventory` と `ai-env models snapshot`。旧 Python の `--json` を
@@ -183,7 +188,11 @@ generated:
 - [ ] zcode の Z.AI API キーをローテーションする（診断出力への露出）
   - `~/.zcode/v2/provider_config.json` の `apiKey` が 2026-12-05 の設定ダンプに表示された。
     Z.AI コンソールで失効・再発行し、設定を更新する。値は再表示しない。
-- [ ] 反復する注意書きを lint / test / CI gate へ移す監査を行う
+- [x] 反復する注意書きを lint / test / CI gate へ移す監査を行う
+  - 2026-12-06: `passkey-gateway` の `docs/` **781 件の lint エラーを 0 にした**。
+    605 件は `--fix`、176 件は折り返し・フェンス言語・重複 H1 の手修正。87 ファイル。
+    `.markdownlintignore` を削除し、CI が `README.md` と `docs/` 全体を検査する。
+    `~/.agents` と `Policy` にも markdownlint の CI ゲートを導入済み。
   - 対象: `~/.agents/AGENTS.md` と各リポジトリの `AGENTS.md`。同じ指摘が2回出た規則を列挙し、機械化できるものをゲートへ移す。判断が必要なものだけチェックリスト化。考え方は `~/.agents/references/harness-codebase-quality.md`。
   - 2026-12-04: Policy リポジトリで OKF frontmatter 検証をゲート化。
     `scripts/okf-validate.rs`（必須キー・RFC 3339 オフセット・tags・型・
