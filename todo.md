@@ -152,11 +152,12 @@ generated:
     - **`claude` は課金プランが必須**で、無料ではログインすらできない（ユーザー確認）。
       `subagent_claude_code` は `stage: query-run, category: invalid-result, exit 1`。
       → **Claude 系は `agy --model claude-opus-5-5-high` 経由で使う**。AGENTS.md §7 に明記。
-    - `codex` は ChatGPT でログイン済みだが、`gpt-6.1-sol` / `gpt-5.5-codex` / `gpt-5.4` /
-      `gpt-5.1` / `gpt-5` / `gpt-4.1` / `o3` / `o4-mini` / `codex-mini-latest` /
-      `gpt-5.1-codex-max` の **すべて**が「not supported when using Codex with a ChatGPT account」。
-      OpenAI API キーでの認証が別途必要。
+    - **`codex` も課金プラン必須**（ユーザー確認）。`subagent_codex` も使えない。
+      ChatGPT アカウントでは 10 モデルすべてが「not supported」。**GPT 系はこの環境に経路がない**
+      （`agy` のモデル一覧にも GPT は無い）。
     - `~/.codex/config.toml` の `mcp_servers.tavily.type` は削除済み（警告が消えた）。
+    - **使える経路は Gemini と Claude（agy 経由）だけ**。DSH 内蔵の `subagent` は
+      `opencode-go/deepseek-v4.1-flash` などの無料枠で動く。
 
 ### 優先度: 低
 
