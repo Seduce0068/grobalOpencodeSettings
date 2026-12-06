@@ -36,7 +36,7 @@ import urllib.request
 from pathlib import Path
 
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
-DEFAULT_MODELS = ["gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash", "gemini-4-hydrogen"]
+DEFAULT_MODELS = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.7-flash", "gemini-3.6-flash"]
 DEFAULT_KEY_FILE = Path.home() / ".config" / "opencode" / "secrets" / "gemini.key"
 STORE = Path(os.environ.get("GEMINI_PROXY_DIR", Path.home() / ".local" / "share" / "gemini-proxy"))
 RUN_LOG = STORE / "runs.jsonl"

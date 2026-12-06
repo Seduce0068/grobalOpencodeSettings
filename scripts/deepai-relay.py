@@ -56,6 +56,10 @@ def copy_to_clipboard(text: str) -> str:
 
 
 def launch_gui() -> str:
+    app_link = Path.home() / ".deepai-code" / "bin" / "DeepAI-Code.AppImage"
+    if app_link.exists() and os.access(app_link, os.X_OK):
+        subprocess.Popen([str(app_link)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return str(app_link)
     if shutil.which("gtk-launch") and desktop_file_exists():
         subprocess.Popen(["gtk-launch", DESKTOP_ID], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return DESKTOP_ID
