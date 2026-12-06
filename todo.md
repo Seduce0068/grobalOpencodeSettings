@@ -53,7 +53,14 @@ generated:
   - 2026-12-04: `fnox 1.51.0` / `age 1.4.0` をユーザー領域に導入し、ダミー秘密でプロトタイプを検証（24項目 PASS）。age 1.4 の既定 PQ 鍵は fnox で復号不可のため `-pq=false` の classic 鍵を使う。ライブ移行（実鍵・復旧演習・dsh.env import・canary・旧平文削除）は未実施。
   - 2026-12-05: `mise use -g fnox age` でグローバル化し、shim を有効化。再確認では
     classic 鍵の `fnox exec` 注入が成功、誤鍵と既定 PQ 鍵は exit 1（fail-closed）。
-    ライブ移行は未実施のまま。
+  - 2026-12-06: **ライブ移行の第 1 段を実施**。
+    - `age-keygen -pq=false` で classic 鍵を `~/.config/fnox/age.txt` に生成（既定の PQ 鍵は fnox で復号不可）。
+    - `fnox provider add age age --global` で `~/.config/fnox/config.toml` を作成。
+    - `fnox import env --input dsh.env --provider age --global --force` で **15 秘密を暗号化**。
+    - `fnox exec` で 5 つの主要キーが正しい長さで注入されることを実測。誤鍵は fail-closed。
+    - `dsh.env` は `dsh.env.bak-fnox-20261206-152416` に退避（**まだ平文のまま残している**）。
+  - 残作業: systemd の `EnvironmentFile=` を `fnox exec` 経由へ切り替える。切り替え後、
+    `dsh.env` の平文を削除する。ロールバックは退避ファイルを戻すだけ。
   - 背景: `bws` のセルフホストは Enterprise のみ、`op` は完全オフライン不可。
   - 候補: fnox + age（MIT、`fnox exec` / MCP / proxy / offline cache）、SOPS + age（最小構成）、OpenBao（動的資格情報が必要な場合）。
   - 詳細: 2026-12-04 の調査メモ（`bws` / `op` / fnox / SOPS / OpenBao / Infisical / Vaultwarden の比較）。
