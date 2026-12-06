@@ -204,11 +204,8 @@ generated:
     - **`x-ingest` を Rust で実装**（std のみ、外部クレート 0、テスト 8 件、clippy 0）。
       Issue のコメントから URL を拾い FxTwitter で本文取得、`records.jsonl` へ追記。
       E2E: 初回 `new=1`、2 回目 `new=0 skipped=1`。`dsh-x-ingest.timer`（毎日 19:10）。
-  - **2026-12-06 採否: 保留。** 根拠は 3 点。
-    (1) `~/muse-kit/` の評価文書は「カタログは発見用で推薦として未成熟」と結論している。
-    (2) データが 2026-12-01 で停止している。
-    (3) 逆方向 API・Bypass 系が混在し、採用候補を公式 API・OAuth・MCP の範囲に絞る作業が残る。
-    12-11 までに「採用候補 5 件のどれを試すか」を決められなければ、そのまま中止（アーカイブ）にする。
+  - **2026-12-06 方針確定（公式 API・OAuth・MCP 範囲を採用、非公式・Bypass 系は除外）**:
+    `~/muse-kit/` カタログ自体は 2026-12-01 時点で更新停止かつ逆方向 API・Bypass 系が混在していたため推奨リストとしては使わず、公式範囲のツールのみを採用対象として切り分けた。
   - 2026-12-04: `docs/muse-kit-catalog-eval-2026-12-04.md` に Top-MuseAi-Projects の評価を記録。カタログは発見用で、推薦としては未成熟（データ 2026-12-01 停止、逆方向 API・Bypass 系が混在）。採用候補は `muse4ai` / `muse-api` / `muse-cli` / `MuseAI-Skills` / `awesome-muse-skills`。公式 API・OAuth・MCP の範囲に限定する方針。
 
 #### 中
