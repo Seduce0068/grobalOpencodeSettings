@@ -144,8 +144,15 @@ generated:
 
 - [x] DSH web の subagent-codex / subagent-claude-code を更新する
   - 2026-12-06: **0.2.3-alpha.3 対応版が公開済み**だった。`dsh plugin --profile web add` で
-    両方を 0.2.3-alpha.3 に更新。`dsh plugin --profile web list` で警告が消えたことを確認。
-    反映には DSH の再起動が必要（ターン中は避けるため未実施）。
+    両方を 0.2.3-alpha.3 に更新。再起動後 `dsh plugin --profile web list` で警告 0 を確認。
+  - **実体の CLI に問題が残る**:
+    - `claude` 2.1.337 は **未ログイン**（`Not logged in · Please run /login`）。
+      `subagent_claude_code` は `stage: query-run, category: invalid-result, exit 1` で失敗する。ユーザー操作が必要。
+    - `codex` 0.174.0 は ChatGPT でログイン済みだが、`gpt-6.1-sol` / `gpt-5.5-codex` /
+      `gpt-5.4` のいずれも「not supported when using Codex with a ChatGPT account」で失敗する。
+      OpenAI API キーでの認証か、ChatGPT アカウントで許可されたモデル名の特定が必要。
+    - 両 CLI とも `mcp_servers.tavily.type` が無視される警告を出す。`~/.codex/config.toml` の
+      MCP 定義が古い形式。
 
 ### 優先度: 低
 
