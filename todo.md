@@ -315,16 +315,17 @@ generated:
   - 2026-12-06: `~/.dsh/scripts/behavioral-evals.sh` を作成。agy（`gemini-4-neon`）で 5 ケースを実行し PASS/FAIL を判定。**PASS=5 / FAIL=0**。`dsh-behavioral-evals.timer`（毎週日曜 08:00）を有効化。レポートは `~/.local/share/behavioral-evals/`。
 - [ ] 2026-12-07 に初回実行される 4 timer の結果を確認する
 - [ ] Tavily / Exa / Context7 の残クレジット記録とログローテーションを追加する
-  - 2026-12-06: journal が **786MB → 1.2GB** に増加。`/etc/systemd/journald.conf` は
-    `SystemMaxUse` 未設定。`/etc/systemd/journald.conf.d/50-size-limit.conf` に
-    `SystemMaxUse=500M` / `MaxRetentionSec=30day` を置く案を用意したが、sudo がパスワードを
-    要求するため未適用（ユーザー操作）。
-  - 残クレジット: Tavily / Exa は **keyless**（`dsh.env` にキーなし）のため API で残量を取得できない。
-    Context7 も keyless。自動化は不可。
-  - 2026-12-06: journal のサイズ読み取りは **sudo 不要**（`journalctl --disk-usage`）と判明。
-    `health-report.sh` に journal サイズ（1GB 超で WARN）と Colab usage を追加した。
+  - 2026-12-06: journal が **786MB → 1.2GB → 499.5M** に整理。`SystemMaxUse=500M` /
+    `SystemMaxFileSize=50M` / `MaxRetentionSec=30day` を `/etc/systemd/journald.conf.d/` に適用。
+    `journalctl --vacuum-size=500M` を **sudoers に NOPASSWD で登録**（引数固定）し、
+    `health-report.sh` が sudo なしで vacuum できるようにした（`~/.dsh/root-setup/apply.sh`）。
+  - 残クレジット: **Tavily は API で取得できる**（`https://api.tavily.com/usage`）。
+    Researcher プラン 230/1000（残り 770）。**Exa は usage API を提供していない**（404）。
+    Context7 は API キーを導入したが残量の概念なし。
+  - 2026-12-06: `health-report.sh` に journal サイズ・Colab・Tavily 残量を追加。毎日 07:30 に記録。
   - Colab は `colab --auth adc` で ADC を使えば OAuth 不要。残高 **199.76 compute units**。
-    同じく `health-report.sh` で毎日記録する。
+  - Tavily CLI は `tvly`（`$HOME/.npm-global/bin/tvly`、`@tavily/cli@1.0.2`）。
+    Context7 の CLI は未導入（MCP のみ）。
 
 ## 完了
 
