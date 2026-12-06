@@ -300,7 +300,18 @@ generated:
     - `cordis.patch.yml`: 203,414 bytes（一致）
     - `dsh.env`: 15 キー（一致）
     - `references`: 28 本（一致）
-    オフサイト側の復元は実証済み。残るは `/mnt/timeshift` 側のドリルのみ（sudo が必要）。
+    オフサイト側の復元は実証済み。
+  - **2026-12-06 追記: `/mnt/timeshift` 側のドリルも完了（sudo 不要だった）。**
+    - パスは `/mnt/timeshift/dsh-passkey-backup/`（`backup/` は入らない）。`.tar.gz` ではなく
+      `auto-YYYYMMDD-HHMMSS/` という世代ディレクトリ。
+    - `sha256sum -c SHA256SUMS` で **11 件すべて OK**（`config.tar.gz` 6.5GB / `repos.tar.gz` 186MB /
+      `pocket-id.db` 5.7MB / `secrets.tar.gz.gpg` / `state.txt` / `cloudflared/*` 6 件）。
+    - `sqlite3 pocket-id.db 'PRAGMA integrity_check;'` → **`ok`**（5.7MB の実データ）。
+      テーブル: `users` / `user_groups` / `apis` / `oidc_clients...` など。
+    - `tar -tzf config.tar.gz` で `cordis.patch.yml` と systemd unit が含まれることを確認。
+    - **注意**: このバックアップは会話履歴と秘密を含む。`README-RESTORE.txt` に
+      「共有・アップロード禁止」と明記。`repos.tar.gz` は `*.env*` 除外済み。
+  - 両系統のドリルが完了し、同一拠点と別拠点のどちらからも復元できることを実証した。
   - 2026-12-05: 最新セット `onoderakeita-systemproductname-20261204-002455` は
     COMPLETE、verify `ok=17 fail=0`（PG dump 3471B、Qdrant snapshot 247296B）。
     非 root の dry-run は `BACKUP_DIR_UNREADABLE` で停止。`--apply` は
