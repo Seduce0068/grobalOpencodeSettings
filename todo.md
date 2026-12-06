@@ -293,7 +293,9 @@ generated:
 - [x] `~/.agents/AGENTS.md` を 200 行 / 15KB 以内へ再分割する（現在 240 行 / 19,300B）
   - 2026-12-06: 240 行 / 19,300B → **202 行 / 15,414B**。`scripting-rust.md` を新設し、§3/§7/§9/§12/§13/§14/§15/§16 の詳細を references へ移した。全参照の到達性を検証済み。`21b2b84`。
 - [x] `GEMINI.md` の自己矛盾（web_search と Grounding 禁止、Python 原則禁止と実運用）を整理する
-  - 2026-12-06: §4 の `google_web_search` を Tavily に統一。§5 を「Rust 第一候補、既存 Python/Bash は維持、実験は許容」に緩和。§7 と整合。
+  - 2026-12-06: §4 の `google_web_search` を外し、4 系統（標準検索 / Context7 / Tavily / Exa）の
+    役割分担を明記。§5 を「Rust 第一候補、既存 Python/Bash は維持、実験は許容」に緩和。§7 と整合。
+    訂正: 当初「Tavily に統一」と誤修正したが、役割分離を壊すため差し戻した。
 - [ ] `~/references` の鮮度を監査し更新手順を自動化する（INDEX が 2026-06-29 のまま）
   - 2026-12-06: 実測。`INDEX.md` は手動生成で、生成スクリプトは存在しない。8.4GB、`SKILL.md` 40 件。
     自動化には SKILL.md を走査してツリーを再生成するスクリプトが必要。
