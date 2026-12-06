@@ -111,7 +111,10 @@ generated:
     `model-catalog-snapshot.py` がホスト上に存在しない（`find` で 0 件）。設計時の
     スクリプトが移動・削除された可能性。再開には対象の再特定が必要。
 
-- [ ] Antigravity の 5 時間・週次枠を守る運用を試す
+- [x] Antigravity の 5 時間・週次枠を守る運用を試す
+  - 2026-12-06: `agy-usage-log.py`（既存）を `dsh-agy-usage.timer` で **6 時間ごと**に自動記録。
+    `~/.local/share/agy-usage-log/usage.jsonl` に残量の割合とリセット時刻のみを保存
+    （会話 ID・トークン・アカウント識別子は記録しない設計）。
   - 2026-12-05: `templates/antigravityignore` を追加。軽い確認は Hydrogen / Low、
     設計・監査だけ Neon / High にする。
   - 2026-12-05: `.antigravityignore` を主作業場（Policy リポジトリ）へ配置（ac2ba4a、push 済み）。
