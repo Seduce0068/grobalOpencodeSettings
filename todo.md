@@ -359,8 +359,14 @@ generated:
     (1) 既に Cloudflare を Tunnel・WAF で使っており、認証の追加が最小。
     (2) 10GB まで無料で、設定ファイル程度なら余裕がある。
     (3) `rclone` と `restic` は導入済み（v1.76.0 / 0.18.1）。
-  - 残作業: R2 バケット作成 → API トークン発行 → `rclone config` → `restic init`。
-    API トークンの発行はユーザー操作。
+  - **2026-12-06 完了**: R2 バケット `dsh-backup` を作成し、`restic` で暗号化バックアップを開始。
+    - リポジトリ `32f046fea4`、スナップショット `a196bbe0` / `6d68ec3d`（49 ファイル / 463 KiB）。
+    - `restic check` で `no errors were found`。
+    - `dsh-backup-r2.timer`（毎日 04:40）を有効化。保持は daily 7 / weekly 4 / monthly 3。
+    - 秘密値は `fnox`（`R2_ACCESS_KEY` / `R2_SECRET_KEY` / `RESTIC_PASSWORD`）に保存。
+      `RESTIC_PASSWORD` はパスワードマネージャーにも控え済み（ユーザー確認）。
+    - **`rclone.conf` に `no_check_bucket = true` が必須**。無いと restic が `CreateBucket` を試みて 403。
+    - 記録: `~/.config/opencode/scripts/backup-r2/`（スクリプト・unit・README）。`1c31b89`。
 - [x] DSH ハーネスのゼロからの再構築手順書を作る
   - 2026-12-06: `notes/2026-12-06-harness-rebuild-runbook.md`（9 章、3.5〜5 時間）。
     各章で「コピー / 再生成」を区別し、罠と検証手順を明記。`okf-validate` 74 件 OK。`87987a6`。
