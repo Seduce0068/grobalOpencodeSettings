@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily encrypted backup to R2 at 04:40
+
+[Timer]
+OnCalendar=*-*-* 04:40:00
+Persistent=true
+RandomizedDelaySec=600
+Unit=dsh-backup-r2.service
+
+[Install]
+WantedBy=timers.target
