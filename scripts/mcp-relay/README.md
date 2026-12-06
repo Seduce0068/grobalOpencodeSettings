@@ -2,6 +2,18 @@
 
 複数の MCP サーバーを 1 本に束ね、ツール名に名前空間を付ける std のみの Rust 実装。
 
+## Phase 2（実装済み）
+
+`search_tools` と `call_tool` の 2 本から全ツールに到達できる。定義を全部並べずに済む。
+
+| メソッド | 役割 |
+| --- | --- |
+| `search_tools` | 名前の部分一致で探す。`prefix` でバックエンドを絞れる |
+| `call_tool` | `search_tools` の結果をそのまま渡して実行 |
+
+実測: `search_tools {query: "query-docs"}` → `context7__query-docs` が 1 件。
+`call_tool {name: "context7__resolve-library-id"}` → Tokio のメタデータが返る。
+
 ## Phase 1（実装済み）
 
 | 機能 | 内容 |
@@ -26,7 +38,7 @@ allow = []
 
 | 項目 | 値 |
 | --- | --- |
-| 束ねたツール数 | **57**（context7 2 + notebooklm 55） |
+| 束ねたツール数 | **60**（context7 2 + notebooklm 55 + ファサード 2） |
 | initialize | 応答する |
 | tools/list | 接頭辞つきで列挙される |
 | tools/call | `context7__resolve-library-id` が Tokio を返す |
@@ -37,7 +49,7 @@ allow = []
 
 ## 未実装
 
-- Phase 2: ファサード（`search_tools` / `call_tool`）
+- Phase 3: memory / HA / jarvis の統合
 - Phase 3: memory / HA / jarvis の統合
 - Phase 4: HTTP の MCP（Tavily / Exa）
 - Phase 5: 認証の集約
