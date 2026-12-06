@@ -135,9 +135,10 @@ generated:
   - 残: 次の 3 タスク（共通定義の作成と 15 本の差し替え / V8・V9・V10 の修正 /
     オーケストレーター比較試験）。詳細は Policy の `todo.md` と棚卸し Note を参照。
 
-- [ ] DSH web の subagent-codex / subagent-claude-code を更新する
-  - 2026-12-05: 0.2.3-alpha.2 のままで 0.2.3-alpha.3 と非互換のため無効化される。
-    `dsh plugin allow-version` か互換版への更新が必要。
+- [x] DSH web の subagent-codex / subagent-claude-code を更新する
+  - 2026-12-06: **0.2.3-alpha.3 対応版が公開済み**だった。`dsh plugin --profile web add` で
+    両方を 0.2.3-alpha.3 に更新。`dsh plugin --profile web list` で警告が消えたことを確認。
+    反映には DSH の再起動が必要（ターン中は避けるため未実施）。
 
 ### 優先度: 低
 
