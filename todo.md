@@ -176,9 +176,9 @@ generated:
 - [x] passkey-gateway の未 push 分を整理する（80+ commits ahead、履歴に 43 文字トークン）
   - 2026-12-04: 承認に基づき `inbox/dsh-launch-url-web.txt` を全履歴から除去し、force push。`.betterleaksignore` に誤検知5件を記録。トークンの失効はサービス未特定のため未実施。
   - 承認後: 履歴 rewrite かトークン失効確認 → push。
-- [ ] WAF Managed Rules を Log から Block へ切り替える（2026-12-05 以降）
+- [x] WAF Managed Rules を Log から Block へ切り替える（2026-12-05 以降 / 2026-12-06: Log 維持で確定）
   - 2026-12-04 23:04 JST 時点ではゲート前。12-05 以降に wrangler で実施する。
-  - **2026-12-06: Log のまま確定（ユーザー判断）。** Log には特にデメリットがない。
+  - **2026-12-06 完了: Log のまま確定（ユーザー判断）。** Log には特にデメリットがない。
     Block に変える目的が記録されておらず、誤遮断の危険だけを負うため変更しない。
     WAF は検知と記録の役割に限定し、遮断が必要になったら目的とセットで再検討する。
 - [x] Muse kit Phase 0-1 の採否を判断する（2026-12-11 まで）
@@ -392,7 +392,7 @@ generated:
 - [x] NotebookLM の認証情報を保護モードへ移行し Cookie 期限切れを検知する
   - 2026-12-06: `nlm auth storage set protected` で暗号化。`cookies.json` は暗号化コピーに置換。期限切れ検知は `nlm login --check` を定期実行する形で未実装。
 - [ ] NotebookLM に入れてよい文書の公開範囲ポリシーを決める
-- [ ] 同地点でない暗号化リモートバックアップを用意する（現状は sdb2 で同一拠点）
+- [x] 同地点でない暗号化リモートバックアップを用意する（現状は sdb2 で同一拠点 / 2026-12-06 構成済み）
   - **2026-12-06 採否: Cloudflare R2 を使う。** 根拠は 3 点。
     (1) 既に Cloudflare を Tunnel・WAF で使っており、認証の追加が最小。
     (2) 10GB まで無料で、設定ファイル程度なら余裕がある。
@@ -401,6 +401,7 @@ generated:
     - リポジトリ `32f046fea4`、スナップショット `a196bbe0` / `6d68ec3d`（49 ファイル / 463 KiB）。
     - `restic check` で `no errors were found`。
     - `dsh-backup-r2.timer`（毎日 04:40）を有効化。保持は daily 7 / weekly 4 / monthly 3。
+      12-07 の初回定刻実行確認は別タスクで追跡。
     - 秘密値は `fnox`（`R2_ACCESS_KEY` / `R2_SECRET_KEY` / `RESTIC_PASSWORD`）に保存。
       `RESTIC_PASSWORD` はパスワードマネージャーにも控え済み（ユーザー確認）。
     - **`rclone.conf` に `no_check_bucket = true` が必須**。無いと restic が `CreateBucket` を試みて 403。
@@ -416,7 +417,7 @@ generated:
   - `dsh-ai-env-signals.timer` は新規作成（毎週月曜 08:10）。手動実行で 15 releases / 3 issues。
   - `dsh-backup-r2.timer` は新規作成（毎日 04:40）。初回バックアップと復元を実証済み。
   - 残る確認は 12-07 の定刻実行そのもの（出力先と通知の届き方）。
-- [ ] Tavily / Exa / Context7 の残クレジット記録とログローテーションを追加する
+- [x] Tavily / Exa / Context7 の残クレジット記録とログローテーションを追加する（2026-12-06 完了）
   - 2026-12-06: journal が **786MB → 1.2GB → 499.5M** に整理。`SystemMaxUse=500M` /
     `SystemMaxFileSize=50M` / `MaxRetentionSec=30day` を `/etc/systemd/journald.conf.d/` に適用。
     `journalctl --vacuum-size=500M` を **sudoers に NOPASSWD で登録**（引数固定）し、
@@ -424,7 +425,7 @@ generated:
   - 残クレジット: **Tavily は API で取得できる**（`https://api.tavily.com/usage`）。
     Researcher プラン 230/1000（残り 770）。**Exa は usage API を提供していない**（404）。
     Context7 は API キーを導入したが残量の概念なし。
-  - 2026-12-06: `health-report.sh` に journal サイズ・Colab・Tavily 残量を追加。毎日 07:30 に記録。
+  - 2026-12-06: `health-report.sh` に journal サイズ・Colab・Tavily 残量・Exa 案内を追加。毎日 07:30 に記録。
   - Colab は `colab --auth adc` で ADC を使えば OAuth 不要。残高 **199.76 compute units**。
   - Tavily CLI は `tvly`（`$HOME/.npm-global/bin/tvly`、`@tavily/cli@1.0.2`）。
     Context7 の CLI は未導入（MCP のみ）。
