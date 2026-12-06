@@ -191,6 +191,19 @@ generated:
     実行環境スナップショット（Node.js/npm/bwrap、コード 114 件）。ライセンスなし。
     Muse の VM 内にもともとあるので、再投入する意味はない。参照のみ。
   - レポート: `reports/2026-12-06-muse-knowledge-base.md`
+  - **2026-12-06 仕上げ（agy の判断で実施）**:
+    - `muse-hub` を agy に評価させ、**4 件の致命的な破綻**を指摘された。
+      `primary_checked` が全 77 件 true（未検証の knowhow/case も含む）、`classified.raw.txt` に本文が無い、
+      tweet と repo のリネージが無い、未作成パスへの参照。すべて修正済み。
+    - スキーマを `kind` / `target` / `signal_quality` / `verification_stage` / `action_status` の 4 軸へ移行。
+      `rejected.jsonl` を分離。`tools.jsonl` を正本に `tool-candidates.md` を自動生成。
+      `context.md`（Muse の導入可能形式・既導入・信頼境界）を新設。
+      `scripts/validate.py` でパス存在・重複・列挙値・リネージを機械検証。
+    - `last30days-skill`（v4.9.0 / MIT）の `SKILL.md` を `muse-hub/skills/` に配置。
+      キーなしで Reddit / HN / Polymarket / GitHub が動く。X / YouTube はキーが必要。
+    - **`x-ingest` を Rust で実装**（std のみ、外部クレート 0、テスト 8 件、clippy 0）。
+      Issue のコメントから URL を拾い FxTwitter で本文取得、`records.jsonl` へ追記。
+      E2E: 初回 `new=1`、2 回目 `new=0 skipped=1`。`dsh-x-ingest.timer`（毎日 19:10）。
   - **2026-12-06 採否: 保留。** 根拠は 3 点。
     (1) `~/muse-kit/` の評価文書は「カタログは発見用で推薦として未成熟」と結論している。
     (2) データが 2026-12-01 で停止している。
