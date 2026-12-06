@@ -182,6 +182,11 @@ generated:
     Block に変える目的が記録されておらず、誤遮断の危険だけを負うため変更しない。
     WAF は検知と記録の役割に限定し、遮断が必要になったら目的とセットで再検討する。
 - [ ] Muse kit Phase 0-1 の採否を判断する（2026-12-11 まで）
+  - **2026-12-06 採否: 保留。** 根拠は 3 点。
+    (1) `~/muse-kit/` の評価文書は「カタログは発見用で推薦として未成熟」と結論している。
+    (2) データが 2026-12-01 で停止している。
+    (3) 逆方向 API・Bypass 系が混在し、採用候補を公式 API・OAuth・MCP の範囲に絞る作業が残る。
+    12-11 までに「採用候補 5 件のどれを試すか」を決められなければ、そのまま中止（アーカイブ）にする。
   - 2026-12-04: `docs/muse-kit-catalog-eval-2026-12-04.md` に Top-MuseAi-Projects の評価を記録。カタログは発見用で、推薦としては未成熟（データ 2026-12-01 停止、逆方向 API・Bypass 系が混在）。採用候補は `muse4ai` / `muse-api` / `muse-cli` / `MuseAI-Skills` / `awesome-muse-skills`。公式 API・OAuth・MCP の範囲に限定する方針。
 
 #### 中
@@ -261,6 +266,9 @@ generated:
 - [x] ADR scaffold を作成する
   - 2026-12-04: `~/.agents/references/adr-scaffold.md` を追加し、AGENTS.md にトリガーを接続（`cec8ada`）。
 - [ ] dsh-mobile 1.0.21 を実機で確認する
+  - **2026-12-06 採否: 対象を 1.0.20-fork に変更。** 最新のアーティファクトは 1.0.20-fork で、
+    1.0.21 は存在しない。`adb push` で `/sdcard/Download/` へ転送済み（1,022,849 bytes）。
+    接続中の端末は `emulator-5554` のみで、**実機は未接続**。実機での確認は未実施。
 - [x] モデルのクォータを実測する
   - 2026-12-05: Hugging Face は `hf auth login` OAuth 完了。`/v1/models` は 200 だが、
     `chat/completions` は 402（pre-paid credits / PRO が必要）。無料のチャット推論には
@@ -283,6 +291,11 @@ generated:
   - 承認コードは入力していない。Gemini アプリ側の再認証はユーザー操作。
     記録: `passkey-gateway/docs/mcp-relay.md`。
 - [ ] バックアップの実リストア試験を行う（非破壊ドリルは完了済み）
+  - **2026-12-06 採否: ドリルで止める（本番適用しない）。** 根拠は 2 点。
+    (1) `/mnt/timeshift` の読み取りに sudo が必要で、エージェントからは実行できない。
+    (2) 本番へ適用すると稼働中の Pocket ID / DSH を停止する必要があり、復旧失敗時の影響が大きい。
+    確認したいのは「バックアップから復元できるか」だけなので、`/tmp` へ展開して
+    `PRAGMA integrity_check` と主要ファイルの存在を見れば足りる。
   - 2026-12-05: 最新セット `onoderakeita-systemproductname-20261204-002455` は
     COMPLETE、verify `ok=17 fail=0`（PG dump 3471B、Qdrant snapshot 247296B）。
     非 root の dry-run は `BACKUP_DIR_UNREADABLE` で停止。`--apply` は
@@ -342,6 +355,12 @@ generated:
   - 2026-12-06: `nlm auth storage set protected` で暗号化。`cookies.json` は暗号化コピーに置換。期限切れ検知は `nlm login --check` を定期実行する形で未実装。
 - [ ] NotebookLM に入れてよい文書の公開範囲ポリシーを決める
 - [ ] 同地点でない暗号化リモートバックアップを用意する（現状は sdb2 で同一拠点）
+  - **2026-12-06 採否: Cloudflare R2 を使う。** 根拠は 3 点。
+    (1) 既に Cloudflare を Tunnel・WAF で使っており、認証の追加が最小。
+    (2) 10GB まで無料で、設定ファイル程度なら余裕がある。
+    (3) `rclone` と `restic` は導入済み（v1.76.0 / 0.18.1）。
+  - 残作業: R2 バケット作成 → API トークン発行 → `rclone config` → `restic init`。
+    API トークンの発行はユーザー操作。
 - [x] DSH ハーネスのゼロからの再構築手順書を作る
   - 2026-12-06: `notes/2026-12-06-harness-rebuild-runbook.md`（9 章、3.5〜5 時間）。
     各章で「コピー / 再生成」を区別し、罠と検証手順を明記。`okf-validate` 74 件 OK。`87987a6`。
