@@ -178,9 +178,9 @@ generated:
   - 承認後: 履歴 rewrite かトークン失効確認 → push。
 - [ ] WAF Managed Rules を Log から Block へ切り替える（2026-12-05 以降）
   - 2026-12-04 23:04 JST 時点ではゲート前。12-05 以降に wrangler で実施する。
-  - **2026-12-06: 保留（ユーザー判断）。** Block にする目的がどの文書にも記録されておらず、
-    目的不明のまま有効化すると DSH の Web UI・Passkey 認証フローを誤遮断する危険がある。
-    再開するときは、まず「なぜ Block にするのか」を決めて記録する。
+  - **2026-12-06: Log のまま確定（ユーザー判断）。** Log には特にデメリットがない。
+    Block に変える目的が記録されておらず、誤遮断の危険だけを負うため変更しない。
+    WAF は検知と記録の役割に限定し、遮断が必要になったら目的とセットで再検討する。
 - [ ] Muse kit Phase 0-1 の採否を判断する（2026-12-11 まで）
   - 2026-12-04: `docs/muse-kit-catalog-eval-2026-12-04.md` に Top-MuseAi-Projects の評価を記録。カタログは発見用で、推薦としては未成熟（データ 2026-12-01 停止、逆方向 API・Bypass 系が混在）。採用候補は `muse4ai` / `muse-api` / `muse-cli` / `MuseAI-Skills` / `awesome-muse-skills`。公式 API・OAuth・MCP の範囲に限定する方針。
 
