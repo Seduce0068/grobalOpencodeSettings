@@ -6,9 +6,12 @@
 #   echo "summarize this log" | dsh-task.sh
 #
 # Environment:
-#   DSH_PROFILE  profile to boot (default: headless)
-#   DSH_JSON=1   emit newline-delimited JSON events instead of the final message
-#   DSH_TIMEOUT  seconds before the task is killed (default: 300)
+#   DSH_PROFILE          profile to boot (default: headless)
+#   DSH_JSON=1           emit newline-delimited JSON events instead of the final message
+#   DSH_TIMEOUT          seconds before the task is killed (default: 300)
+#   DSH_CWD              working directory to cd into before running dsh
+#   DSH_PERMISSION_MODE  passed as --permission-mode <preset> when non-empty
+#   DSH_MODEL            recorded with a warning if set (dsh headless has no --model flag)
 set -euo pipefail
 
 profile="${DSH_PROFILE:-headless}"
@@ -60,6 +63,19 @@ if [ -n "${DSH_PATCH:-}" ]; then
 fi
 if [ "${DSH_JSON:-0}" = "1" ]; then
   args+=(--json)
+fi
+if [ -n "${DSH_PERMISSION_MODE:-}" ]; then
+  args+=(--permission-mode "$DSH_PERMISSION_MODE")
+fi
+if [ -n "${DSH_MODEL:-}" ]; then
+  echo "dsh-task: warning: DSH_MODEL='$DSH_MODEL' is unsupported by dsh --profile $profile and will be ignored" >&2
+fi
+if [ -n "${DSH_CWD:-}" ]; then
+  if [ ! -d "$DSH_CWD" ]; then
+    echo "dsh-task: DSH_CWD does not exist or is not a directory: $DSH_CWD" >&2
+    exit 2
+  fi
+  cd "$DSH_CWD"
 fi
 
 set +e
