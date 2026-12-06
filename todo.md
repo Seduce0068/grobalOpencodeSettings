@@ -294,8 +294,13 @@ generated:
   - **2026-12-06 採否: ドリルで止める（本番適用しない）。** 根拠は 2 点。
     (1) `/mnt/timeshift` の読み取りに sudo が必要で、エージェントからは実行できない。
     (2) 本番へ適用すると稼働中の Pocket ID / DSH を停止する必要があり、復旧失敗時の影響が大きい。
-    確認したいのは「バックアップから復元できるか」だけなので、`/tmp` へ展開して
-    `PRAGMA integrity_check` と主要ファイルの存在を見れば足りる。
+  - **2026-12-06 実測（R2 側、sudo 不要）**: `restic restore latest --target /tmp/restore-r2` で
+    49 ファイル / 463 KiB を復元。**ハッシュが 3 件すべて現在のファイルと一致**。
+    - `AGENTS.md`: 209 行（一致）
+    - `cordis.patch.yml`: 203,414 bytes（一致）
+    - `dsh.env`: 15 キー（一致）
+    - `references`: 28 本（一致）
+    オフサイト側の復元は実証済み。残るは `/mnt/timeshift` 側のドリルのみ（sudo が必要）。
   - 2026-12-05: 最新セット `onoderakeita-systemproductname-20261204-002455` は
     COMPLETE、verify `ok=17 fail=0`（PG dump 3471B、Qdrant snapshot 247296B）。
     非 root の dry-run は `BACKUP_DIR_UNREADABLE` で停止。`--apply` は
