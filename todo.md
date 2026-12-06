@@ -170,6 +170,9 @@ generated:
     予約ファイルの形）を追加し、pre-commit と AGENTS.md の検証手順へ接続。
     58 文書 OK、markdownlint 0、`f8a5ab7` を push。他リポジトリは未着手。
   - 2026-12-06: ゲート化の棚卸し。Policy は okf-validate + markdownlint + pre-commit が稼働。
+  - 2026-12-06: `~/.agents` に `.markdownlint.jsonc`（120 文字）と CI ゲートを追加。
+    長行 46 行を折り返し、テーブルの未エスケープパイプ・見出し前の空行・重複見出しを修正。
+    `references/*.md` のみ対象（ベンダーツリーは除外）。`abf1f62`。
     passkey-gateway / agents / 各個人リポジトリは secret-gates + rust-gates へ委譲済みだが、
     OKF 相当の文書ゲートは未展開。次の対象は agents（AGENTS.md の 12,000 トークン上限）と
     passkey-gateway（docs/ のリンク検証）。
