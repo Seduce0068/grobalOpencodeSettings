@@ -305,7 +305,9 @@ generated:
   - 2026-12-06: `nlm auth storage set protected` で暗号化。`cookies.json` は暗号化コピーに置換。期限切れ検知は `nlm login --check` を定期実行する形で未実装。
 - [ ] NotebookLM に入れてよい文書の公開範囲ポリシーを決める
 - [ ] 同地点でない暗号化リモートバックアップを用意する（現状は sdb2 で同一拠点）
-- [ ] DSH ハーネスのゼロからの再構築手順書を作る
+- [x] DSH ハーネスのゼロからの再構築手順書を作る
+  - 2026-12-06: `notes/2026-12-06-harness-rebuild-runbook.md`（9 章、3.5〜5 時間）。
+    各章で「コピー / 再生成」を区別し、罠と検証手順を明記。`okf-validate` 74 件 OK。`87987a6`。
 - [x] 行動回帰テスト 5 ケースを定期実行に組み込む
   - 2026-12-06: `~/.dsh/scripts/behavioral-evals.sh` を作成。agy（`gemini-4-neon`）で 5 ケースを実行し PASS/FAIL を判定。**PASS=5 / FAIL=0**。`dsh-behavioral-evals.timer`（毎週日曜 08:00）を有効化。レポートは `~/.local/share/behavioral-evals/`。
 - [ ] 2026-12-07 に初回実行される 4 timer の結果を確認する
