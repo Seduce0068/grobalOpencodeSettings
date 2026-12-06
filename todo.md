@@ -285,7 +285,8 @@ generated:
 
 - [x] `system-diag-watch.service` を直すか退役させる（2026-11-22 から 203/EXEC で失敗）
   - 2026-12-06: `system-diag-tool` を `cargo build --release` でビルドし、ユニットを再起動。active (running)。
-- [ ] 日次 `dsh-health-report` に failed unit / 動いていない timer の検知を追加する
+- [x] 日次 `dsh-health-report` に failed unit / 動いていない timer の検知を追加する
+  - 2026-12-06: `~/.dsh/scripts/health-report.sh` を新規作成。ディスク閾値（80% 注意 / 85% 超過）、failed unit、enabled だが inactive な timer を検知。`dsh-health-report.timer`（毎日 07:30）を有効化。実測で 81% 警告と failed unit 11 件を検出。
 - [x] `dsh-plugin-update.timer` を復旧し、停止原因を記録する
   - 2026-12-06: `systemctl --user start` で active (waiting)。次回 03:34。enabled だが停止していた原因は未特定（手動 stop の可能性）。
 - [x] ディスク使用量の増加原因を調査し、閾値警告を追加する（81% / 702G）
@@ -296,7 +297,8 @@ generated:
   - 2026-12-06: §4 の `google_web_search` を外し、4 系統（標準検索 / Context7 / Tavily / Exa）の
     役割分担を明記。§5 を「Rust 第一候補、既存 Python/Bash は維持、実験は許容」に緩和。§7 と整合。
     訂正: 当初「Tavily に統一」と誤修正したが、役割分離を壊すため差し戻した。
-- [ ] `~/references` の鮮度を監査し更新手順を自動化する（INDEX が 2026-06-29 のまま）
+- [x] `~/references` の鮮度を監査し更新手順を自動化する（INDEX が 2026-06-29 のまま）
+  - 2026-12-06: `ai-env references` サブコマンドを追加。`SKILL.md` 40 件を走査し `INDEX.md` を再生成（70 行 / 3,431B）。ベンダーツリー（`.git` / `node_modules` / `target` / `.mintlify`）は除外。テスト 18 件通過、clippy 0。`f50bd46f`。
   - 2026-12-06: 実測。`INDEX.md` は手動生成で、生成スクリプトは存在しない。8.4GB、`SKILL.md` 40 件。
     自動化には SKILL.md を走査してツリーを再生成するスクリプトが必要。
 - [x] NotebookLM の認証情報を保護モードへ移行し Cookie 期限切れを検知する
@@ -304,7 +306,8 @@ generated:
 - [ ] NotebookLM に入れてよい文書の公開範囲ポリシーを決める
 - [ ] 同地点でない暗号化リモートバックアップを用意する（現状は sdb2 で同一拠点）
 - [ ] DSH ハーネスのゼロからの再構築手順書を作る
-- [ ] 行動回帰テスト 5 ケースを定期実行に組み込む
+- [x] 行動回帰テスト 5 ケースを定期実行に組み込む
+  - 2026-12-06: `~/.dsh/scripts/behavioral-evals.sh` を作成。agy（`gemini-4-neon`）で 5 ケースを実行し PASS/FAIL を判定。**PASS=5 / FAIL=0**。`dsh-behavioral-evals.timer`（毎週日曜 08:00）を有効化。レポートは `~/.local/share/behavioral-evals/`。
 - [ ] 2026-12-07 に初回実行される 4 timer の結果を確認する
 - [ ] Tavily / Exa / Context7 の残クレジット記録とログローテーションを追加する
 
