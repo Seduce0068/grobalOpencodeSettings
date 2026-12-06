@@ -312,6 +312,11 @@ generated:
   - 2026-12-06: `~/.dsh/scripts/behavioral-evals.sh` を作成。agy（`gemini-4-neon`）で 5 ケースを実行し PASS/FAIL を判定。**PASS=5 / FAIL=0**。`dsh-behavioral-evals.timer`（毎週日曜 08:00）を有効化。レポートは `~/.local/share/behavioral-evals/`。
 - [ ] 2026-12-07 に初回実行される 4 timer の結果を確認する
 - [ ] Tavily / Exa / Context7 の残クレジット記録とログローテーションを追加する
+  - 2026-12-06: journal が **786MB → 1.2GB** に増加。`/etc/systemd/journald.conf` は
+    `SystemMaxUse` 未設定。`/etc/systemd/journald.conf.d/50-size-limit.conf` に
+    `SystemMaxUse=500M` / `MaxRetentionSec=30day` を置く案を用意したが、sudo がパスワードを
+    要求するため未適用（ユーザー操作）。
+  - 残クレジット: Tavily / Exa はダッシュボードのみ（ユーザー操作）。Context7 は keyless で残量の概念なし。
 
 ## 完了
 
