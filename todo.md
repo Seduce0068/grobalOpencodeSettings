@@ -378,6 +378,11 @@ generated:
 - [x] 行動回帰テスト 5 ケースを定期実行に組み込む
   - 2026-12-06: `~/.dsh/scripts/behavioral-evals.sh` を作成。agy（`gemini-4-neon`）で 5 ケースを実行し PASS/FAIL を判定。**PASS=5 / FAIL=0**。`dsh-behavioral-evals.timer`（毎週日曜 08:00）を有効化。レポートは `~/.local/share/behavioral-evals/`。
 - [ ] 2026-12-07 に初回実行される 4 timer の結果を確認する
+  - **2026-12-06 事前検証**: `dsh-selftest.service` を手動実行し **RESULT: PASS** を確認
+    （compose config 4 件 OK、unit test 2 件 OK、`verify-gate.sh` OK、11.5 秒 / 273MB）。
+  - `dsh-ai-env-signals.timer` は新規作成（毎週月曜 08:10）。手動実行で 15 releases / 3 issues。
+  - `dsh-backup-r2.timer` は新規作成（毎日 04:40）。初回バックアップと復元を実証済み。
+  - 残る確認は 12-07 の定刻実行そのもの（出力先と通知の届き方）。
 - [ ] Tavily / Exa / Context7 の残クレジット記録とログローテーションを追加する
   - 2026-12-06: journal が **786MB → 1.2GB → 499.5M** に整理。`SystemMaxUse=500M` /
     `SystemMaxFileSize=50M` / `MaxRetentionSec=30day` を `/etc/systemd/journald.conf.d/` に適用。
