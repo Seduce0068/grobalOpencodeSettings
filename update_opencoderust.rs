@@ -9,9 +9,9 @@ use std::fs;
 use std::process::Command;
 
 fn main() -> Result<()> {
-    let repo_path = "/home/koppe/OpenCodeRust";
-    let target_bin = "/home/koppe/OpenCodeRust/target/release/opencode";
-    let dest_bin = "/home/koppe/.local/bin/opencoderust";
+    let repo_path = "/home/<user>/OpenCodeRust";
+    let target_bin = "/home/<user>/OpenCodeRust/target/release/opencode";
+    let dest_bin = "/home/<user>/.local/bin/opencoderust";
 
     println!("1. Pulling latest OpenCodeRust from origin main...");
     let status = Command::new("git")

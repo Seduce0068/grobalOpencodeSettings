@@ -57,7 +57,7 @@ fnox exec -- sh -c 'restic -r rclone:r2:dsh-backup snapshots'
 fnox exec -- sh -c 'restic -r rclone:r2:dsh-backup restore latest --target /tmp/restore-r2'
 
 # 個別ファイル
-fnox exec -- sh -c 'restic -r rclone:r2:dsh-backup dump latest /home/koppe/.dsh/cordis.patch.yml'
+fnox exec -- sh -c 'restic -r rclone:r2:dsh-backup dump latest /home/<user>/.dsh/cordis.patch.yml'
 ```
 
 ## 注意

@@ -73,7 +73,7 @@ generated:
   - 手順: GCP プロジェクト → Notebook API 有効化 → `notebook` スコープ ADC → MCP 設定 → 疎通確認。
 - [ ] Muse の定期タスクの状態ファイル肥大化を監査する
   - 背景: `seen.md` 493KB → 17KB（96.6% 削減）の実例。異種モデル監査と「1 イン 1 アウト」で整理する。
-  - 2026-12-05: 対象は **Muse 側の `~/workspace/ops/`**。PC の `/home/koppe/muse-kit/ops/`
+  - 2026-12-05: 対象は **Muse 側の `~/workspace/ops/`**。PC の `/home/<user>/muse-kit/ops/`
     は読み取り専用の控えで、`seen.md` / `~/.muse` は PC に無い。
     監査は Muse ランタイムへアクセスできる状態で実行する。
     手順: Muse の `~/workspace/ops/` で `du -h` と行数を取り、`seen.md` の最終更新と
@@ -103,7 +103,7 @@ generated:
 
 - [x] 所有スクリプトの Rust 化パイロットを実施する
   - Phase 1（2026-12-06）: `tools/ai-env` に `models snapshot` / `inventory` / `references` を実装。
-    テスト 18 件、clippy 0。`/home/koppe/references/INDEX.md` を自動生成（40 SKILL.md）。
+    テスト 18 件、clippy 0。`/home/<user>/references/INDEX.md` を自動生成（40 SKILL.md）。
   - **Phase 2（2026-12-06）**: `ai-env signals` を追加し、`ai-env-signal-scan.py` を移植。
     同一ネットワークで **Python 10.5 秒 → Rust 5.2 秒**。digest は 15 releases / 3 issues。
     テスト 21 件、clippy 0。
@@ -483,7 +483,7 @@ generated:
 
 - 補足事項や気づきをここに書く。
 - 2026-12-04: 全個人リポジトリ監査の残り 23 項目は
-  `/home/koppe/document/deepseek-harness/default-workspace/todo.md` に証跡付きで保管。
+  `/home/<user>/document/deepseek-harness/default-workspace/todo.md` に証跡付きで保管。
   第 5 波まで完了し、承認待ち・ユーザー操作待ち・大規模設計に分類済み。
 - 2026-12-04: X 投稿レビューで得た実行可能項目（fnox、Gemini Notebook MCP、
   Muse 状態ファイル、動画ワークフロー）は上の「未着手」に追加した。

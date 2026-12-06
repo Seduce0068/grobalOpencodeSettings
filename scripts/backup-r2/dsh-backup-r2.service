@@ -5,9 +5,9 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-Environment=HOME=/home/koppe
-Environment=PATH=/home/koppe/.local/share/mise/shims:/home/koppe/.local/bin:/home/koppe/.cargo/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/home/koppe/.dsh/scripts/backup-r2.sh
+Environment=HOME=%h
+Environment=PATH=%h/.local/share/mise/shims:%h/.local/bin:%h/.cargo/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.dsh/scripts/backup-r2.sh
 StandardOutput=journal
 StandardError=journal
 TimeoutStartSec=1800

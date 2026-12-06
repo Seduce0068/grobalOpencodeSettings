@@ -20,6 +20,8 @@ get_env() {
 status() { printf '%s' "$1"; }
 
 echo "provider            check                         status"
+amd_hint=""
+logfare_hint=""
 
 gemini="$(get_env GEMINI_API_KEY || true)"
 if [ -n "${gemini:-}" ]; then
@@ -41,29 +43,39 @@ else
   printf '%-19s %-29s %s\n' nvidia models "no key"
 fi
 
-amd="$(cat "${SECRETS_DIR}/radeon.key" 2>/dev/null || true)"
+amd="$(tr -d '[:space:]' < "${SECRETS_DIR}/radeon.key" 2>/dev/null || true)"
 amd="${amd:-$(get_env RADEON_API_KEY || true)}"
 if [ -n "${amd:-}" ]; then
+  amd_header="$(mktemp)"
+  printf 'Authorization: Bearer %s\n' "$amd" > "$amd_header"
   code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 \
-    -X POST 'https://developer.amd.com.cn/radeon/api/v1/chat/completions' \
-    -H "Authorization: Bearer ${amd}" -H 'Content-Type: application/json' \
+    -X POST 'https://api.tokenlab.amd.com/v1/chat/completions' \
+    -H @"$amd_header" -H 'Content-Type: application/json' \
     -d '{"model":"DeepSeek-V4.1-Flash","messages":[{"role":"user","content":"ping"}],"max_tokens":1}')"
+  rm -f "$amd_header"
   printf '%-19s %-29s %s\n' amd chat.completions "$(status "$code")"
+  [ "$code" = "000" ] && amd_hint="endpoint timed out; check the network or proxy"
 else
   printf '%-19s %-29s %s\n' amd chat.completions "no key"
 fi
 
-logfare="$(cat "${SECRETS_DIR}/logfare.key" 2>/dev/null || true)"
+logfare="$(tr -d '[:space:]' < "${SECRETS_DIR}/logfare.key" 2>/dev/null || true)"
 logfare="${logfare:-$(get_env LOGFARE_API_KEY || true)}"
 if [ -n "${logfare:-}" ]; then
+  logfare_header="$(mktemp)"
+  printf 'Authorization: Bearer %s\n' "$logfare" > "$logfare_header"
   code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 \
     -X POST 'https://logfare.ai/v1/chat/completions' \
-    -H "Authorization: Bearer ${logfare}" -H 'Content-Type: application/json' \
+    -H @"$logfare_header" -H 'Content-Type: application/json' \
     -d '{"model":"logfare/auto","messages":[{"role":"user","content":"ping"}],"max_tokens":1}')"
+  rm -f "$logfare_header"
   printf '%-19s %-29s %s\n' logfare chat.completions "$(status "$code")"
+  [ "$code" = "401" ] && logfare_hint="key may be valid: /v1/models accepts it; chat needs Discord linking or /migrate"
 else
   printf '%-19s %-29s %s\n' logfare chat.completions "no key"
 fi
 
+[ -n "$amd_hint" ] && echo "amd: $amd_hint"
+[ -n "$logfare_hint" ] && echo "logfare: $logfare_hint"
 echo
 echo "200/201 = reachable, 401/403 = key rejected, 404 = endpoint/model mismatch, 000 = network/timeout"

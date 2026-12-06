@@ -18,7 +18,7 @@ status: in-progress
 
 ## 対象と既知資産
 
-- 対象リポジトリ: `/home/koppe/ドキュメント/作業用/openIllustration`（master、origin/master と同期、作業ツリー clean、2026-11-17 確認）
+- 対象リポジトリ: `/home/<user>/ドキュメント/作業用/openIllustration`（master、origin/master と同期、作業ツリー clean、2026-11-17 確認）
 - 既存レビュー: `docs/REVIEW_REPORT.md`（623行、複数回のクロスレビュー記録）
 - 既存タスク棚卸し: `docs/TASK_INVENTORY.md`（351行）
 - todo 追記先: **プロジェクトルートの `todo.md`**（2026-11-17 のユーザー指示で変更。グローバル `~/.config/opencode/todo.md` には追記しない）
