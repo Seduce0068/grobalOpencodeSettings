@@ -319,7 +319,12 @@ generated:
     `SystemMaxUse` 未設定。`/etc/systemd/journald.conf.d/50-size-limit.conf` に
     `SystemMaxUse=500M` / `MaxRetentionSec=30day` を置く案を用意したが、sudo がパスワードを
     要求するため未適用（ユーザー操作）。
-  - 残クレジット: Tavily / Exa はダッシュボードのみ（ユーザー操作）。Context7 は keyless で残量の概念なし。
+  - 残クレジット: Tavily / Exa は **keyless**（`dsh.env` にキーなし）のため API で残量を取得できない。
+    Context7 も keyless。自動化は不可。
+  - 2026-12-06: journal のサイズ読み取りは **sudo 不要**（`journalctl --disk-usage`）と判明。
+    `health-report.sh` に journal サイズ（1GB 超で WARN）と Colab usage を追加した。
+  - Colab は `colab --auth adc` で ADC を使えば OAuth 不要。残高 **199.76 compute units**。
+    同じく `health-report.sh` で毎日記録する。
 
 ## 完了
 
