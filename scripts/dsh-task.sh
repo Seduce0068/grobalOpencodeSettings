@@ -7,7 +7,7 @@
 #
 # Environment:
 #   DSH_PROFILE          profile to boot (default: headless)
-#   DSH_PATCH            patch path or short name (subq|iceman|nvidia|amd|logfare)
+#   DSH_PATCH            patch path or short name (subq|iceman|nvidia|hy4|amd|logfare)
 #   DSH_JSON=1           emit newline-delimited JSON events instead of the final message
 #   DSH_TIMEOUT          seconds before the task is killed (default: 300)
 #   DSH_CWD              working directory to cd into before running dsh
@@ -62,6 +62,9 @@ resolve_dsh_patch() {
       ;;
     nvidia|glm)
       candidate="$patch_dir/model-nvidia.yml"
+      ;;
+    hy4|hy4-flash)
+      candidate="$patch_dir/model-hy4.yml"
       ;;
     amd)
       candidate="$patch_dir/model-amd.yml"
@@ -130,7 +133,7 @@ if [ -n "${DSH_APPROVAL_POLICY:-}" ]; then
   esac
 fi
 if [ -n "${DSH_MODEL:-}" ]; then
-  echo "dsh-task: warning: DSH_MODEL='$DSH_MODEL' is unsupported by dsh --profile $profile and will be ignored (use DSH_PATCH=subq|iceman|nvidia|amd|logfare instead)" >&2
+  echo "dsh-task: warning: DSH_MODEL='$DSH_MODEL' is unsupported by dsh --profile $profile and will be ignored (use DSH_PATCH=subq|iceman|nvidia|hy4|amd|logfare instead)" >&2
 fi
 if [ -n "${DSH_CWD:-}" ]; then
   if [ ! -d "$DSH_CWD" ]; then
