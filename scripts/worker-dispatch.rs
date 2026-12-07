@@ -47,6 +47,9 @@ enum Profile {
     Logfare,
     Dsh,
     DshFree,
+    GeminiApi,
+    GeminiPro,
+    ColabLlm,
 }
 
 impl Profile {
@@ -61,8 +64,11 @@ impl Profile {
             "logfare" => Ok(Self::Logfare),
             "dsh" => Ok(Self::Dsh),
             "dsh-free" => Ok(Self::DshFree),
+            "gemini-api" => Ok(Self::GeminiApi),
+            "gemini-pro" => Ok(Self::GeminiPro),
+            "colab-llm" => Ok(Self::ColabLlm),
             other => Err(format!(
-                "unknown profile `{other}` (expected: auto, explore, fast, long, review, summarize, logfare, dsh, dsh-free)"
+                "unknown profile `{other}` (expected: auto, explore, fast, long, review, summarize, logfare, dsh, dsh-free, gemini-api, gemini-pro, colab-llm)"
             )),
         }
     }
@@ -78,11 +84,22 @@ impl Profile {
             Self::Logfare => "logfare",
             Self::Dsh => "dsh",
             Self::DshFree => "dsh-free",
+            Self::GeminiApi => "gemini-api",
+            Self::GeminiPro => "gemini-pro",
+            Self::ColabLlm => "colab-llm",
         }
     }
 
     fn allows_dsh_patch(self) -> bool {
         matches!(self, Self::Dsh | Self::DshFree)
+    }
+
+    fn allows_gemini_model(self) -> bool {
+        matches!(self, Self::GeminiApi | Self::GeminiPro)
+    }
+
+    fn allows_colab_model(self) -> bool {
+        matches!(self, Self::ColabLlm)
     }
 
     fn default_fallback(self) -> bool {
@@ -94,6 +111,8 @@ impl Profile {
 enum TargetKind {
     OpencodeModel(&'static str),
     Dsh { patch: Option<String> },
+    GeminiApi { model: Option<String> },
+    ColabLlm { model: Option<String> },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -151,6 +170,22 @@ impl AttemptTarget {
             default_cap_secs: 90,
         }
     }
+
+    fn gemini_api(label: &'static str, model: Option<String>) -> Self {
+        Self {
+            label,
+            kind: TargetKind::GeminiApi { model },
+            default_cap_secs: 60,
+        }
+    }
+
+    fn colab_llm(label: &'static str, model: Option<String>) -> Self {
+        Self {
+            label,
+            kind: TargetKind::ColabLlm { model },
+            default_cap_secs: 90,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -167,6 +202,9 @@ struct Config {
     attempt_timeout_secs: Option<u64>,
     inline_only: bool,
     dsh_patch: Option<String>,
+    allow_gemini_fallback: bool,
+    gemini_model: Option<String>,
+    colab_model: Option<String>,
     archived: bool,
     verbose: bool,
     prompt_parts: Vec<String>,
@@ -187,6 +225,9 @@ impl Default for Config {
             attempt_timeout_secs: None,
             inline_only: false,
             dsh_patch: None,
+            allow_gemini_fallback: false,
+            gemini_model: None,
+            colab_model: None,
             archived: true,
             verbose: false,
             prompt_parts: Vec::new(),
@@ -280,23 +321,29 @@ USAGE:
 
 OPTIONS:
   --profile <name>         Worker profile (default: auto)
-                             auto      : route by prompt/flags with up to 3 fallbacks
-                             explore   : {OPENCODE_EXPLORE_MODEL} (-> fast -> long)
-                             fast      : {OPENCODE_FAST_MODEL} (-> explore -> long)
-                             long      : {OPENCODE_LONG_MODEL} (-> explore -> fast)
-                             review    : {OPENCODE_REVIEW_MODEL} (-> fast -> explore)
-                             summarize : inline-only text summary (explore -> fast -> logfare)
-                             logfare   : {OPENCODE_LOGFARE_MODEL} (-> explore -> fast)
-                             dsh       : $HOME/.config/opencode/scripts/dsh-task.sh (no auto fallback)
-                             dsh-free  : dsh-task.sh free chain (subq -> iceman -> nvidia)
+                             auto       : route by prompt/flags with up to 3 fallbacks
+                             explore    : {OPENCODE_EXPLORE_MODEL} (-> fast -> long|gemini-api)
+                             fast       : {OPENCODE_FAST_MODEL} (-> explore -> long|gemini-api)
+                             long       : {OPENCODE_LONG_MODEL} (-> explore -> fast|gemini-api)
+                             review     : {OPENCODE_REVIEW_MODEL} (-> fast -> explore|gemini-api)
+                             summarize  : inline-only text summary (explore -> fast -> logfare)
+                             logfare    : {OPENCODE_LOGFARE_MODEL} (-> explore -> fast)
+                             dsh        : $HOME/.config/opencode/scripts/dsh-task.sh (no auto fallback)
+                             dsh-free   : dsh-task.sh free chain (subq -> iceman -> nvidia)
+                             gemini-api : Tier 1 Gemini API (-> explore -> fast)
+                             gemini-pro : Gemini 4 Hydrogen -> Neon -> 3.6 Flash via API
+                             colab-llm  : Colab GPU local Ollama tunnel (-> explore -> fast)
   --cwd <dir>              Working directory for child (also sets DSH_CWD for dsh)
   --timeout <sec>          Overall wall-clock timeout in seconds (default: {DEFAULT_TIMEOUT_SECS})
   --attempt-timeout <sec>  Max seconds per single attempt (positive integer)
   --max-attempts <1..=3>   Max fallback attempts (default: {DEFAULT_MAX_ATTEMPTS}, max: {HARD_MAX_ATTEMPTS})
   --fallback               Enable fallback chain
   --no-fallback            Disable fallback (run primary attempt only)
+  --allow-gemini-fallback  Use Tier 1 gemini-api as 3rd fallback (or WORKER_DISPATCH_GEMINI_FALLBACK=1)
   --inline-only            Declare prompt has inline text only (allows summarize/logfare in auto)
   --dsh-patch <name|path>  Pass DSH_PATCH to dsh-task.sh (only with --profile dsh|dsh-free)
+  --gemini-model <name>    Override Gemini API model (only with --profile gemini-api|gemini-pro)
+  --colab-model <name>     Override Colab Ollama model (only with --profile colab-llm)
   --no-archived            Do not pass --archived to `opencode run`
   --max-lines <N>          Max combined output lines before spilling to log (default: {DEFAULT_MAX_LINES})
   --stdin                  Read prompt text from stdin
@@ -374,6 +421,10 @@ where
             cfg.inline_only = true;
             continue;
         }
+        if arg == "--allow-gemini-fallback" {
+            cfg.allow_gemini_fallback = true;
+            continue;
+        }
         if arg == "--no-archived" {
             cfg.archived = false;
             continue;
@@ -438,6 +489,14 @@ where
                 let val = next_flag_value(flag, inline, &mut iter)?;
                 cfg.dsh_patch = Some(val);
             }
+            "--gemini-model" => {
+                let val = next_flag_value(flag, inline, &mut iter)?;
+                cfg.gemini_model = Some(val);
+            }
+            "--colab-model" => {
+                let val = next_flag_value(flag, inline, &mut iter)?;
+                cfg.colab_model = Some(val);
+            }
             _ if arg.starts_with('-') => {
                 return Err(format!("unknown option `{arg}` (try --help)"));
             }
@@ -450,6 +509,18 @@ where
     if cfg.dsh_patch.is_some() && !cfg.profile.allows_dsh_patch() {
         return Err(format!(
             "--dsh-patch is only supported with --profile dsh or dsh-free (got `{}`)",
+            cfg.profile.as_str()
+        ));
+    }
+    if cfg.gemini_model.is_some() && !cfg.profile.allows_gemini_model() {
+        return Err(format!(
+            "--gemini-model is only supported with --profile gemini-api or gemini-pro (got `{}`)",
+            cfg.profile.as_str()
+        ));
+    }
+    if cfg.colab_model.is_some() && !cfg.profile.allows_colab_model() {
+        return Err(format!(
+            "--colab-model is only supported with --profile colab-llm (got `{}`)",
             cfg.profile.as_str()
         ));
     }
@@ -542,27 +613,41 @@ fn resolve_auto_route(prompt: &str, inline_only: bool) -> (Profile, &'static str
     (Profile::Explore, "default free exploration")
 }
 
-fn build_chain_for_profile(profile: Profile, dsh_patch: Option<&str>) -> Vec<AttemptTarget> {
+fn build_chain_for_profile(
+    profile: Profile,
+    dsh_patch: Option<&str>,
+    gemini_model: Option<&str>,
+    colab_model: Option<&str>,
+    allow_gemini_fallback: bool,
+) -> Vec<AttemptTarget> {
+    let tail_or_gemini = |fallback_target: AttemptTarget| {
+        if allow_gemini_fallback {
+            AttemptTarget::gemini_api("gemini-api", None)
+        } else {
+            fallback_target
+        }
+    };
+
     match profile {
         Profile::Auto | Profile::Explore => vec![
             AttemptTarget::explore(),
             AttemptTarget::fast(),
-            AttemptTarget::long(),
+            tail_or_gemini(AttemptTarget::long()),
         ],
         Profile::Fast => vec![
             AttemptTarget::fast(),
             AttemptTarget::explore(),
-            AttemptTarget::long(),
+            tail_or_gemini(AttemptTarget::long()),
         ],
         Profile::Long => vec![
             AttemptTarget::long(),
             AttemptTarget::explore(),
-            AttemptTarget::fast(),
+            tail_or_gemini(AttemptTarget::fast()),
         ],
         Profile::Review => vec![
             AttemptTarget::review(),
             AttemptTarget::fast(),
-            AttemptTarget::explore(),
+            tail_or_gemini(AttemptTarget::explore()),
         ],
         Profile::Summarize => vec![
             AttemptTarget::explore(),
@@ -592,7 +677,29 @@ fn build_chain_for_profile(profile: Profile, dsh_patch: Option<&str>) -> Vec<Att
                 ]
             }
         }
+        Profile::GeminiApi => vec![
+            AttemptTarget::gemini_api("gemini-api", gemini_model.map(ToString::to_string)),
+            AttemptTarget::explore(),
+            AttemptTarget::fast(),
+        ],
+        Profile::GeminiPro => vec![
+            AttemptTarget::gemini_api(
+                "gemini-pro:hydrogen",
+                Some(gemini_model.unwrap_or("gemini-4-hydrogen").to_string()),
+            ),
+            AttemptTarget::gemini_api("gemini-pro:neon", Some("gemini-4-neon".to_string())),
+            AttemptTarget::gemini_api("gemini-pro:3.6-flash", Some("gemini-3.6-flash".to_string())),
+        ],
+        Profile::ColabLlm => vec![
+            AttemptTarget::colab_llm("colab-llm", colab_model.map(ToString::to_string)),
+            AttemptTarget::explore(),
+            AttemptTarget::fast(),
+        ],
     }
+}
+
+fn env_truthy(name: &str) -> bool {
+    env::var(name).is_ok_and(|v| matches!(v.trim(), "1" | "true" | "TRUE" | "yes" | "YES"))
 }
 
 fn resolve_execution_plan(
@@ -613,7 +720,13 @@ fn resolve_execution_plan(
         1
     };
 
-    let mut chain = build_chain_for_profile(routed_profile, cfg.dsh_patch.as_deref());
+    let mut chain = build_chain_for_profile(
+        routed_profile,
+        cfg.dsh_patch.as_deref(),
+        cfg.gemini_model.as_deref(),
+        cfg.colab_model.as_deref(),
+        cfg.allow_gemini_fallback,
+    );
     chain.truncate(limit);
 
     (routed_profile, route_reason, fallback_enabled, chain)
@@ -807,6 +920,38 @@ fn build_invocation_for_target(
                 extra_env.push(("DSH_TIMEOUT".to_string(), attempt_timeout_secs.to_string()));
             }
             (script, Vec::new())
+        }
+        TargetKind::GeminiApi { model } => {
+            let script = home_dir()?.join(".config/opencode/scripts/gemini-proxy.py");
+            let mut a = vec![
+                "run".to_string(),
+                "--route".to_string(),
+                "api".to_string(),
+                "--stdin".to_string(),
+                "--no-open".to_string(),
+                "--no-clipboard".to_string(),
+                "--timeout".to_string(),
+                attempt_timeout_secs.to_string(),
+            ];
+            if let Some(m) = model {
+                a.push("--model".to_string());
+                a.push(m.clone());
+            }
+            (script, a)
+        }
+        TargetKind::ColabLlm { model } => {
+            let script = home_dir()?.join(".config/opencode/scripts/colab-llm.rs");
+            let mut a = vec![
+                "chat".to_string(),
+                "--stdin".to_string(),
+                "--timeout".to_string(),
+                attempt_timeout_secs.to_string(),
+            ];
+            if let Some(m) = model {
+                a.push("--model".to_string());
+                a.push(m.clone());
+            }
+            (script, a)
         }
     };
 
@@ -1145,10 +1290,13 @@ fn is_successful_outcome(outcome: &ChildOutcome) -> bool {
 }
 
 fn run_main() -> Result<i32, DispatchError> {
-    let cfg = parse_args(env::args().skip(1)).map_err(DispatchError::usage)?;
+    let mut cfg = parse_args(env::args().skip(1)).map_err(DispatchError::usage)?;
     if cfg.show_help {
         print_help();
         return Ok(0);
+    }
+    if !cfg.allow_gemini_fallback && env_truthy("WORKER_DISPATCH_GEMINI_FALLBACK") {
+        cfg.allow_gemini_fallback = true;
     }
 
     let prompt_input = resolve_prompt(&cfg).map_err(DispatchError::usage)?;
@@ -1387,11 +1535,14 @@ mod tests {
             Profile::Long,
             Profile::Review,
         ] {
-            let chain = build_chain_for_profile(p, None);
+            let chain = build_chain_for_profile(p, None, None, None, false);
             assert!(chain.len() <= HARD_MAX_ATTEMPTS);
             for t in chain {
                 match t.kind {
                     TargetKind::Dsh { .. } => panic!("dsh must never be in {p:?} chain"),
+                    TargetKind::GeminiApi { .. } | TargetKind::ColabLlm { .. } => {
+                        panic!("paid/colab target must not be in default free {p:?} chain");
+                    }
                     TargetKind::OpencodeModel(m) => {
                         assert_ne!(
                             m, OPENCODE_LOGFARE_MODEL,
@@ -1402,16 +1553,37 @@ mod tests {
             }
         }
 
-        let sum_chain = build_chain_for_profile(Profile::Summarize, None);
+        let gem_fb = build_chain_for_profile(Profile::Auto, None, None, None, true);
+        assert_eq!(gem_fb.len(), 3);
+        assert_eq!(gem_fb[2].label, "gemini-api");
+
+        let gem_pro = build_chain_for_profile(Profile::GeminiPro, None, None, None, false);
+        assert_eq!(
+            gem_pro.iter().map(|t| t.label).collect::<Vec<_>>(),
+            vec![
+                "gemini-pro:hydrogen",
+                "gemini-pro:neon",
+                "gemini-pro:3.6-flash"
+            ]
+        );
+
+        let colab_chain =
+            build_chain_for_profile(Profile::ColabLlm, None, None, Some("qwen2.5:14b"), false);
+        assert_eq!(
+            colab_chain.iter().map(|t| t.label).collect::<Vec<_>>(),
+            vec!["colab-llm", "explore", "fast"]
+        );
+
+        let sum_chain = build_chain_for_profile(Profile::Summarize, None, None, None, false);
         assert_eq!(sum_chain[2].label, "logfare");
 
-        let dsh_free_chain = build_chain_for_profile(Profile::DshFree, None);
+        let dsh_free_chain = build_chain_for_profile(Profile::DshFree, None, None, None, false);
         assert_eq!(dsh_free_chain.len(), 3);
         let patches: Vec<Option<&str>> = dsh_free_chain
             .iter()
             .map(|t| match &t.kind {
                 TargetKind::Dsh { patch } => patch.as_deref(),
-                TargetKind::OpencodeModel(_) => panic!("expected dsh target"),
+                other => panic!("expected dsh target, got {other:?}"),
             })
             .collect();
         assert_eq!(patches, vec![Some("subq"), Some("iceman"), Some("nvidia")]);
@@ -1432,6 +1604,49 @@ mod tests {
         assert!(parse_vec(&["--profile", "explore", "--dsh-patch", "subq", "hi"]).is_err());
         assert!(parse_vec(&["--profile", "dsh-free", "--dsh-patch", "nvidia", "hi"]).is_ok());
         assert!(parse_vec(&["--profile", "dsh", "--dsh-patch", "amd", "hi"]).is_ok());
+
+        assert!(
+            parse_vec(&[
+                "--profile",
+                "explore",
+                "--gemini-model",
+                "gemini-4-neon",
+                "hi"
+            ])
+            .is_err()
+        );
+        assert!(
+            parse_vec(&[
+                "--profile",
+                "gemini-api",
+                "--gemini-model",
+                "gemini-3.6-flash",
+                "hi"
+            ])
+            .is_ok()
+        );
+        assert!(
+            parse_vec(&[
+                "--profile",
+                "gemini-pro",
+                "--gemini-model",
+                "gemini-4-neon",
+                "hi"
+            ])
+            .is_ok()
+        );
+
+        assert!(parse_vec(&["--profile", "explore", "--colab-model", "qwen2.5:7b", "hi"]).is_err());
+        assert!(
+            parse_vec(&[
+                "--profile",
+                "colab-llm",
+                "--colab-model",
+                "qwen2.5:7b",
+                "hi"
+            ])
+            .is_ok()
+        );
     }
 
     #[test]

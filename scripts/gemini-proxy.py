@@ -36,7 +36,7 @@ import urllib.request
 from pathlib import Path
 
 API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
-DEFAULT_MODELS = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.7-flash", "gemini-3.6-flash"]
+DEFAULT_MODELS = ["gemini-2.5-flash-lite", "gemini-3.6-flash", "gemini-4-hydrogen", "gemini-3.8-flash"]
 DEFAULT_KEY_FILE = Path.home() / ".config" / "opencode" / "secrets" / "gemini.key"
 STORE = Path(os.environ.get("GEMINI_PROXY_DIR", Path.home() / ".local" / "share" / "gemini-proxy"))
 RUN_LOG = STORE / "runs.jsonl"
@@ -114,13 +114,13 @@ def open_url(url: str) -> bool:
 
 def api_keys() -> list[str]:
     keys: list[str] = []
-    env_key = os.environ.get("GEMINI_API_KEY", "").strip().lstrip("\ufeff")
-    if env_key:
-        keys.append(env_key)
     if DEFAULT_KEY_FILE.exists():
         file_key = DEFAULT_KEY_FILE.read_text(encoding="utf-8").strip().lstrip("\ufeff")
-        if file_key and file_key not in keys:
+        if file_key:
             keys.append(file_key)
+    env_key = os.environ.get("GEMINI_API_KEY", "").strip().lstrip("\ufeff")
+    if env_key and env_key not in keys:
+        keys.append(env_key)
     return keys
 
 
@@ -421,7 +421,8 @@ def main() -> int:
     route.add_argument("--confidential", action="store_true")
 
     run = sub.add_parser("run", help="send the prompt to one surface")
-    run.add_argument("prompt")
+    run.add_argument("prompt", nargs="?")
+    run.add_argument("--stdin", action="store_true", help="read prompt text from stdin")
     run.add_argument("--route", default="auto", choices=["auto", "api", "antigravity", "colab", "app", "task"])
     run.add_argument("--profile", default="none", choices=sorted(PROFILES))
     run.add_argument("--model", help="API model or agy model")
@@ -489,21 +490,29 @@ def main() -> int:
         print(resolve(args.batch).read_text(encoding="utf-8"))
         return 0
 
+    if args.stdin and args.prompt is not None:
+        print("gemini-proxy: cannot combine --stdin with prompt argument", file=sys.stderr)
+        return 2
+    prompt_text = sys.stdin.read().strip() if args.stdin else (args.prompt or "").strip()
+    if not prompt_text:
+        print("gemini-proxy: empty prompt (pass prompt or --stdin)", file=sys.stderr)
+        return 2
+
     surface = args.route
     if surface == "auto":
-        surface, reason = recommend(args.prompt, args.confidential)
+        surface, reason = recommend(prompt_text, args.confidential)
         print(f"[gemini-proxy] route={surface}: {reason}", file=sys.stderr)
     if surface in ("app", "colab", "task"):
-        return create_relay(surface, args.prompt, args.profile, args.open_window, args.clipboard)
+        return create_relay(surface, prompt_text, args.profile, args.open_window, args.clipboard)
     if args.confidential and not args.paid:
         print("gemini-proxy: --confidential needs --paid (or use app/colab with data controls checked)", file=sys.stderr)
         return 2
     profile = PROFILES[args.profile]
     if surface == "api":
         models = [args.model] if args.model else DEFAULT_MODELS
-        return run_api(args.prompt, models, profile, args.max_tokens, args.timeout, args.json)
+        return run_api(prompt_text, models, profile, args.max_tokens, args.timeout, args.json)
     if surface == "antigravity":
-        return run_antigravity(args.prompt, args.model, args.effort, args.cwd, args.timeout, args.unsafe, args.json)
+        return run_antigravity(prompt_text, args.model, args.effort, args.cwd, args.timeout, args.unsafe, args.json)
     print(f"gemini-proxy: unsupported route {surface}", file=sys.stderr)
     return 2
 
