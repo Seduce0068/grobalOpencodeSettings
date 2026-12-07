@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/koppe/.cargo/bin/rust-script /home/koppe/.config/opencode/scripts/dsh-policy-hook.rs",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}
