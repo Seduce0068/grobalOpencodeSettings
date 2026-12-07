@@ -18,6 +18,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{ChildStdin, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -29,6 +30,9 @@ const MIN_REMAINING_SECS: u64 = 5;
 const AUTO_LONG_THRESHOLD_BYTES: usize = 100_000;
 const AUTO_KEYWORD_PREFIX_BYTES: usize = 2_000;
 const POLL_INTERVAL_MS: u64 = 50;
+const AUTO_RR_LOCK_MAX_RETRIES: usize = 50;
+const AUTO_RR_LOCK_RETRY_MS: u64 = 10;
+const AUTO_RR_STALE_LOCK_SECS: u64 = 10;
 
 const OPENCODE_EXPLORE_MODEL: &str = "opencode/deepseek-v4.1-flash-free";
 const OPENCODE_FAST_MODEL: &str = "nvidia/z-ai/glm-5.3-flash";
@@ -171,6 +175,16 @@ impl AttemptTarget {
         }
     }
 
+    fn dsh_auto_free(label: &'static str, patch: &'static str) -> Self {
+        Self {
+            label,
+            kind: TargetKind::Dsh {
+                patch: Some(patch.to_string()),
+            },
+            default_cap_secs: 60,
+        }
+    }
+
     fn gemini_api(label: &'static str, model: Option<String>) -> Self {
         Self {
             label,
@@ -202,6 +216,7 @@ struct Config {
     attempt_timeout_secs: Option<u64>,
     inline_only: bool,
     dsh_patch: Option<String>,
+    dsh_auto_override: Option<bool>,
     allow_gemini_fallback: bool,
     gemini_model: Option<String>,
     colab_model: Option<String>,
@@ -225,6 +240,7 @@ impl Default for Config {
             attempt_timeout_secs: None,
             inline_only: false,
             dsh_patch: None,
+            dsh_auto_override: None,
             allow_gemini_fallback: false,
             gemini_model: None,
             colab_model: None,
@@ -321,7 +337,7 @@ USAGE:
 
 OPTIONS:
   --profile <name>         Worker profile (default: auto)
-                             auto       : route by prompt/flags with up to 3 fallbacks
+                             auto       : route by prompt/flags (explore load-balances opencode + dsh-free; up to 3 fallbacks)
                              explore    : {OPENCODE_EXPLORE_MODEL} (-> fast -> long|gemini-api)
                              fast       : {OPENCODE_FAST_MODEL} (-> explore -> long|gemini-api)
                              long       : {OPENCODE_LONG_MODEL} (-> explore -> fast|gemini-api)
@@ -341,6 +357,8 @@ OPTIONS:
   --no-fallback            Disable fallback (run primary attempt only)
   --allow-gemini-fallback  Use Tier 1 gemini-api as 3rd fallback (or WORKER_DISPATCH_GEMINI_FALLBACK=1)
   --inline-only            Declare prompt has inline text only (allows summarize/logfare in auto)
+  --dsh-auto               Enable opencode + dsh-free load balancing in auto explore (default)
+  --no-dsh-auto            Disable dsh-free load balancing in auto explore (or WORKER_DISPATCH_AUTO_DSH=0)
   --dsh-patch <name|path>  Pass DSH_PATCH to dsh-task.sh (only with --profile dsh|dsh-free)
   --gemini-model <name>    Override Gemini API model (only with --profile gemini-api|gemini-pro)
   --colab-model <name>     Override Colab Ollama model (only with --profile colab-llm)
@@ -419,6 +437,14 @@ where
         }
         if arg == "--inline-only" {
             cfg.inline_only = true;
+            continue;
+        }
+        if arg == "--dsh-auto" {
+            cfg.dsh_auto_override = Some(true);
+            continue;
+        }
+        if arg == "--no-dsh-auto" {
+            cfg.dsh_auto_override = Some(false);
             continue;
         }
         if arg == "--allow-gemini-fallback" {
@@ -698,15 +724,183 @@ fn build_chain_for_profile(
     }
 }
 
+fn build_auto_explore_chain(
+    slot: u64,
+    allow_dsh_auto: bool,
+    allow_gemini_fallback: bool,
+) -> (&'static str, Vec<AttemptTarget>) {
+    let tail_or_gemini = |fallback_target: AttemptTarget| {
+        if allow_gemini_fallback {
+            AttemptTarget::gemini_api("gemini-api", None)
+        } else {
+            fallback_target
+        }
+    };
+
+    if !allow_dsh_auto {
+        return (
+            "default free exploration",
+            vec![
+                AttemptTarget::explore(),
+                AttemptTarget::fast(),
+                tail_or_gemini(AttemptTarget::long()),
+            ],
+        );
+    }
+
+    match slot % 4 {
+        0 => (
+            "auto load-balance 1/4 (opencode explore)",
+            vec![
+                AttemptTarget::explore(),
+                AttemptTarget::dsh_auto_free("dsh-free:subq", "subq"),
+                tail_or_gemini(AttemptTarget::fast()),
+            ],
+        ),
+        1 => (
+            "auto load-balance 2/4 (dsh-free subq)",
+            vec![
+                AttemptTarget::dsh_auto_free("dsh-free:subq", "subq"),
+                AttemptTarget::explore(),
+                tail_or_gemini(AttemptTarget::fast()),
+            ],
+        ),
+        2 => (
+            "auto load-balance 3/4 (opencode fast)",
+            vec![
+                AttemptTarget::fast(),
+                AttemptTarget::explore(),
+                tail_or_gemini(AttemptTarget::dsh_auto_free("dsh-free:iceman", "iceman")),
+            ],
+        ),
+        _ => (
+            "auto load-balance 4/4 (dsh-free iceman)",
+            vec![
+                AttemptTarget::dsh_auto_free("dsh-free:iceman", "iceman"),
+                AttemptTarget::explore(),
+                tail_or_gemini(AttemptTarget::fast()),
+            ],
+        ),
+    }
+}
+
 fn env_truthy(name: &str) -> bool {
     env::var(name).is_ok_and(|v| matches!(v.trim(), "1" | "true" | "TRUE" | "yes" | "YES"))
+}
+
+fn env_falsy(name: &str) -> bool {
+    env::var(name).is_ok_and(|v| matches!(v.trim(), "0" | "false" | "FALSE" | "no" | "NO"))
+}
+
+fn dsh_task_script_exists() -> bool {
+    home_dir()
+        .map(|h| h.join(".config/opencode/scripts/dsh-task.sh").is_file())
+        .unwrap_or(false)
+}
+
+fn resolve_state_dir() -> Result<PathBuf, String> {
+    if let Some(raw) = env::var_os("WORKER_DISPATCH_STATE_DIR")
+        && !raw.is_empty()
+    {
+        return Ok(PathBuf::from(raw));
+    }
+    Ok(home_dir()?.join(".local/share/worker-dispatch"))
+}
+
+struct LockGuard(PathBuf);
+
+impl Drop for LockGuard {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
+}
+
+static TMP_FILE_SEQ: AtomicU64 = AtomicU64::new(0);
+
+fn fallback_slot_seed() -> u64 {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .subsec_nanos() as u64;
+    (std::process::id() as u64) ^ nanos
+}
+
+fn peek_auto_rr_slot(state_dir: &Path) -> u64 {
+    fs::read_to_string(state_dir.join("auto-rr.counter"))
+        .ok()
+        .and_then(|s| s.trim().parse::<u64>().ok())
+        .unwrap_or(0)
+}
+
+fn next_auto_rr_slot(state_dir: &Path) -> u64 {
+    if fs::create_dir_all(state_dir).is_err() {
+        return fallback_slot_seed();
+    }
+
+    let lock_path = state_dir.join("auto-rr.lock");
+    let mut lock_guard = None;
+    for _ in 0..AUTO_RR_LOCK_MAX_RETRIES {
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&lock_path)
+        {
+            Ok(_) => {
+                lock_guard = Some(LockGuard(lock_path.clone()));
+                break;
+            }
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+                let is_stale = fs::metadata(&lock_path)
+                    .and_then(|m| m.modified())
+                    .ok()
+                    .and_then(|mtime| SystemTime::now().duration_since(mtime).ok())
+                    .is_some_and(|age| age >= Duration::from_secs(AUTO_RR_STALE_LOCK_SECS));
+                if is_stale {
+                    let _ = fs::remove_file(&lock_path);
+                    continue;
+                }
+                thread::sleep(Duration::from_millis(AUTO_RR_LOCK_RETRY_MS));
+            }
+            Err(_) => return fallback_slot_seed(),
+        }
+    }
+
+    let Some(_guard) = lock_guard else {
+        return fallback_slot_seed();
+    };
+
+    let cur = peek_auto_rr_slot(state_dir);
+    let next = cur.wrapping_add(1);
+    let seq = TMP_FILE_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp_path = state_dir.join(format!("auto-rr.counter.tmp.{}.{seq}", std::process::id()));
+    let counter_path = state_dir.join("auto-rr.counter");
+
+    if let Ok(mut file) = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp_path)
+    {
+        if file.write_all(format!("{next}\n").as_bytes()).is_ok() && file.flush().is_ok() {
+            drop(file);
+            if fs::rename(&tmp_path, &counter_path).is_err() {
+                let _ = fs::remove_file(&tmp_path);
+            }
+        } else {
+            drop(file);
+            let _ = fs::remove_file(&tmp_path);
+        }
+    }
+
+    cur
 }
 
 fn resolve_execution_plan(
     cfg: &Config,
     prompt_for_routing: &str,
+    allow_dsh_auto: bool,
+    auto_slot: Option<u64>,
 ) -> (Profile, &'static str, bool, Vec<AttemptTarget>) {
-    let (routed_profile, route_reason) = match cfg.profile {
+    let (routed_profile, auto_reason) = match cfg.profile {
         Profile::Auto => resolve_auto_route(prompt_for_routing, cfg.inline_only),
         other => (other, "explicit --profile"),
     };
@@ -720,13 +914,25 @@ fn resolve_execution_plan(
         1
     };
 
-    let mut chain = build_chain_for_profile(
-        routed_profile,
-        cfg.dsh_patch.as_deref(),
-        cfg.gemini_model.as_deref(),
-        cfg.colab_model.as_deref(),
-        cfg.allow_gemini_fallback,
-    );
+    let (route_reason, mut chain) =
+        if cfg.profile == Profile::Auto && routed_profile == Profile::Explore {
+            build_auto_explore_chain(
+                auto_slot.unwrap_or(0),
+                allow_dsh_auto,
+                cfg.allow_gemini_fallback,
+            )
+        } else {
+            (
+                auto_reason,
+                build_chain_for_profile(
+                    routed_profile,
+                    cfg.dsh_patch.as_deref(),
+                    cfg.gemini_model.as_deref(),
+                    cfg.colab_model.as_deref(),
+                    cfg.allow_gemini_fallback,
+                ),
+            )
+        };
     chain.truncate(limit);
 
     (routed_profile, route_reason, fallback_enabled, chain)
@@ -1306,8 +1512,35 @@ fn run_main() -> Result<i32, DispatchError> {
         return Err(DispatchError::secret_blocked(kind));
     }
 
+    let dsh_auto_enabled = cfg
+        .dsh_auto_override
+        .unwrap_or_else(|| !env_falsy("WORKER_DISPATCH_AUTO_DSH"))
+        && dsh_task_script_exists();
+
+    let needs_auto_rr = dsh_auto_enabled
+        && cfg.profile == Profile::Auto
+        && matches!(
+            resolve_auto_route(routing_text, cfg.inline_only).0,
+            Profile::Explore
+        );
+
+    let auto_slot = if needs_auto_rr {
+        match resolve_state_dir() {
+            Ok(dir) => {
+                if cfg.dry_run {
+                    Some(peek_auto_rr_slot(&dir))
+                } else {
+                    Some(next_auto_rr_slot(&dir))
+                }
+            }
+            Err(_) => Some(fallback_slot_seed()),
+        }
+    } else {
+        None
+    };
+
     let (routed_profile, route_reason, fallback_enabled, chain) =
-        resolve_execution_plan(&cfg, routing_text);
+        resolve_execution_plan(&cfg, routing_text, dsh_auto_enabled, auto_slot);
     let work_dir = resolve_work_dir(&cfg).map_err(DispatchError::runtime)?;
 
     if cfg.dry_run {
@@ -1553,6 +1786,50 @@ mod tests {
             }
         }
 
+        let no_dsh_cfg = parse_vec(&["--no-dsh-auto", "list files"]).unwrap();
+        let (_, no_dsh_reason, _, no_dsh_chain) =
+            resolve_execution_plan(&no_dsh_cfg, "list files", false, Some(1));
+        assert_eq!(no_dsh_reason, "default free exploration");
+        for t in no_dsh_chain {
+            if matches!(t.kind, TargetKind::Dsh { .. }) {
+                panic!("dsh must not appear when allow_dsh_auto is false");
+            }
+        }
+
+        let mut first_labels = Vec::new();
+        for slot in 0u64..4 {
+            let (_, chain) = build_auto_explore_chain(slot, true, false);
+            assert!(chain.len() <= HARD_MAX_ATTEMPTS);
+            first_labels.push(chain[0].label);
+            for t in chain {
+                match &t.kind {
+                    TargetKind::Dsh { patch } => {
+                        assert!(
+                            matches!(patch.as_deref(), Some("subq") | Some("iceman")),
+                            "auto explore dsh patch must only be subq or iceman, got {patch:?}"
+                        );
+                    }
+                    TargetKind::GeminiApi { .. } | TargetKind::ColabLlm { .. } => {
+                        panic!("paid/colab target must not be in default auto explore chain");
+                    }
+                    TargetKind::OpencodeModel(m) => {
+                        assert_ne!(
+                            *m, OPENCODE_LOGFARE_MODEL,
+                            "logfare must not be in auto explore chain"
+                        );
+                    }
+                }
+            }
+
+            let (_, gem_chain) = build_auto_explore_chain(slot, true, true);
+            assert_eq!(gem_chain.len(), 3);
+            assert_eq!(gem_chain[2].label, "gemini-api");
+        }
+        assert_eq!(
+            first_labels,
+            vec!["explore", "dsh-free:subq", "fast", "dsh-free:iceman"]
+        );
+
         let gem_fb = build_chain_for_profile(Profile::Auto, None, None, None, true);
         assert_eq!(gem_fb.len(), 3);
         assert_eq!(gem_fb[2].label, "gemini-api");
@@ -1589,7 +1866,7 @@ mod tests {
         assert_eq!(patches, vec![Some("subq"), Some("iceman"), Some("nvidia")]);
 
         let dsh_cfg = parse_vec(&["--profile", "dsh", "hello"]).unwrap();
-        let (_, _, fb_dsh, dsh_chain) = resolve_execution_plan(&dsh_cfg, "hello");
+        let (_, _, fb_dsh, dsh_chain) = resolve_execution_plan(&dsh_cfg, "hello", true, None);
         assert!(!fb_dsh);
         assert_eq!(dsh_chain.len(), 1);
     }
@@ -1599,6 +1876,17 @@ mod tests {
         assert!(parse_vec(&["--max-attempts", "0", "hi"]).is_err());
         assert!(parse_vec(&["--max-attempts", "4", "hi"]).is_err());
         assert!(parse_vec(&["--max-attempts", "2", "hi"]).is_ok());
+
+        assert_eq!(
+            parse_vec(&["--dsh-auto", "hi"]).unwrap().dsh_auto_override,
+            Some(true)
+        );
+        assert_eq!(
+            parse_vec(&["--no-dsh-auto", "hi"])
+                .unwrap()
+                .dsh_auto_override,
+            Some(false)
+        );
 
         assert!(parse_vec(&["--attempt-timeout", "0", "hi"]).is_err());
         assert!(parse_vec(&["--profile", "explore", "--dsh-patch", "subq", "hi"]).is_err());
@@ -1680,6 +1968,48 @@ mod tests {
         assert!(scan_for_secrets("NVIDIA_API_KEY=<redacted>").is_none());
         assert!(scan_for_secrets("check task-sk-short-id and AKIA123").is_none());
         assert!(scan_for_secrets("Summarize worker-dispatch.rs without secrets").is_none());
+    }
+
+    #[test]
+    fn auto_rr_counter_is_atomic_and_peek_is_readonly() {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .subsec_nanos();
+        let state_dir = std::env::temp_dir().join(format!(
+            "worker-dispatch-rr-test-{}-{nanos}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&state_dir);
+
+        assert_eq!(peek_auto_rr_slot(&state_dir), 0);
+        assert!(
+            !state_dir.exists(),
+            "peek_auto_rr_slot must not create state_dir"
+        );
+
+        let mut handles = Vec::new();
+        for _ in 0..4 {
+            let dir = state_dir.clone();
+            handles.push(thread::spawn(move || {
+                let mut got = Vec::with_capacity(5);
+                for _ in 0..5 {
+                    got.push(next_auto_rr_slot(&dir));
+                }
+                got
+            }));
+        }
+
+        let mut all_slots = Vec::with_capacity(20);
+        for h in handles {
+            all_slots.extend(h.join().unwrap());
+        }
+        all_slots.sort_unstable();
+        let expected: Vec<u64> = (0..20).collect();
+        assert_eq!(all_slots, expected);
+        assert_eq!(peek_auto_rr_slot(&state_dir), 20);
+
+        let _ = fs::remove_dir_all(&state_dir);
     }
 
     #[test]
