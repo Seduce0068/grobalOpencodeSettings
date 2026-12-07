@@ -1,9 +1,9 @@
 #!/usr/bin/env rust-script
 //! Worker dispatcher across OpenCode models and DeepSeek Harness (`dsh`).
 //!
-//! Routes one-shot worker tasks by profile (`explore`, `fast`, `long`, `review`, `dsh`),
-//! enforces wall-clock timeouts via `try_wait`, and prevents parent context pollution by
-//! spilling oversized combined output to `$HOME/.local/share/worker-dispatch/logs/`.
+//! Defaults to `--profile auto` with deterministic task routing, a 3-attempt
+//! fallback chain, stdin prompt transport, pre-flight secret screening, and
+//! log spilling to `$HOME/.local/share/worker-dispatch/logs/`.
 //!
 //! ```cargo
 //! [package]
@@ -17,44 +17,138 @@ use std::env;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus, Stdio};
+use std::process::{ChildStdin, Command, ExitStatus, Stdio};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const DEFAULT_TIMEOUT_SECS: u64 = 180;
 const DEFAULT_MAX_LINES: usize = 80;
+const DEFAULT_MAX_ATTEMPTS: usize = 3;
+const HARD_MAX_ATTEMPTS: usize = 3;
+const MIN_REMAINING_SECS: u64 = 5;
+const AUTO_LONG_THRESHOLD_BYTES: usize = 100_000;
+const AUTO_KEYWORD_PREFIX_BYTES: usize = 2_000;
 const POLL_INTERVAL_MS: u64 = 50;
+
+const OPENCODE_EXPLORE_MODEL: &str = "opencode/deepseek-v4.1-flash-free";
+const OPENCODE_FAST_MODEL: &str = "nvidia/z-ai/glm-5.3-flash";
+const OPENCODE_LONG_MODEL: &str = "amd/deepseek-v4.1-flash";
+const OPENCODE_REVIEW_MODEL: &str = "nvidia/moonshotai/kimi-k3.1-pro";
+const OPENCODE_LOGFARE_MODEL: &str = "logfare/auto";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Profile {
+    Auto,
     Explore,
     Fast,
     Long,
     Review,
+    Summarize,
+    Logfare,
     Dsh,
+    DshFree,
 }
 
 impl Profile {
     fn parse(raw: &str) -> Result<Self, String> {
         match raw {
+            "auto" => Ok(Self::Auto),
             "explore" => Ok(Self::Explore),
             "fast" => Ok(Self::Fast),
             "long" => Ok(Self::Long),
             "review" => Ok(Self::Review),
+            "summarize" => Ok(Self::Summarize),
+            "logfare" => Ok(Self::Logfare),
             "dsh" => Ok(Self::Dsh),
+            "dsh-free" => Ok(Self::DshFree),
             other => Err(format!(
-                "unknown profile `{other}` (expected: explore, fast, long, review, dsh)"
+                "unknown profile `{other}` (expected: auto, explore, fast, long, review, summarize, logfare, dsh, dsh-free)"
             )),
         }
     }
 
-    fn opencode_model(self) -> Option<&'static str> {
+    fn as_str(self) -> &'static str {
         match self {
-            Self::Explore => Some("opencode/deepseek-v4.1-flash-free"),
-            Self::Fast => Some("nvidia/z-ai/glm-5.3-flash"),
-            Self::Long => Some("amd/deepseek-v4.1-flash"),
-            Self::Review => Some("nvidia/moonshotai/kimi-k3.1-pro"),
-            Self::Dsh => None,
+            Self::Auto => "auto",
+            Self::Explore => "explore",
+            Self::Fast => "fast",
+            Self::Long => "long",
+            Self::Review => "review",
+            Self::Summarize => "summarize",
+            Self::Logfare => "logfare",
+            Self::Dsh => "dsh",
+            Self::DshFree => "dsh-free",
+        }
+    }
+
+    fn allows_dsh_patch(self) -> bool {
+        matches!(self, Self::Dsh | Self::DshFree)
+    }
+
+    fn default_fallback(self) -> bool {
+        !matches!(self, Self::Dsh)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum TargetKind {
+    OpencodeModel(&'static str),
+    Dsh { patch: Option<String> },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct AttemptTarget {
+    label: &'static str,
+    kind: TargetKind,
+    default_cap_secs: u64,
+}
+
+impl AttemptTarget {
+    fn explore() -> Self {
+        Self {
+            label: "explore",
+            kind: TargetKind::OpencodeModel(OPENCODE_EXPLORE_MODEL),
+            default_cap_secs: 60,
+        }
+    }
+
+    fn fast() -> Self {
+        Self {
+            label: "fast",
+            kind: TargetKind::OpencodeModel(OPENCODE_FAST_MODEL),
+            default_cap_secs: 60,
+        }
+    }
+
+    fn long() -> Self {
+        Self {
+            label: "long",
+            kind: TargetKind::OpencodeModel(OPENCODE_LONG_MODEL),
+            default_cap_secs: 90,
+        }
+    }
+
+    fn review() -> Self {
+        Self {
+            label: "review",
+            kind: TargetKind::OpencodeModel(OPENCODE_REVIEW_MODEL),
+            default_cap_secs: 75,
+        }
+    }
+
+    fn logfare() -> Self {
+        Self {
+            label: "logfare",
+            kind: TargetKind::OpencodeModel(OPENCODE_LOGFARE_MODEL),
+            default_cap_secs: 60,
+        }
+    }
+
+    fn dsh(label: &'static str, patch: Option<String>) -> Self {
+        Self {
+            label,
+            kind: TargetKind::Dsh { patch },
+            default_cap_secs: 90,
         }
     }
 }
@@ -68,19 +162,33 @@ struct Config {
     read_stdin: bool,
     dry_run: bool,
     show_help: bool,
+    fallback_override: Option<bool>,
+    max_attempts: usize,
+    attempt_timeout_secs: Option<u64>,
+    inline_only: bool,
+    dsh_patch: Option<String>,
+    archived: bool,
+    verbose: bool,
     prompt_parts: Vec<String>,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
-            profile: Profile::Explore,
+            profile: Profile::Auto,
             cwd: None,
             timeout_secs: DEFAULT_TIMEOUT_SECS,
             max_lines: DEFAULT_MAX_LINES,
             read_stdin: false,
             dry_run: false,
             show_help: false,
+            fallback_override: None,
+            max_attempts: DEFAULT_MAX_ATTEMPTS,
+            attempt_timeout_secs: None,
+            inline_only: false,
+            dsh_patch: None,
+            archived: true,
+            verbose: false,
             prompt_parts: Vec::new(),
         }
     }
@@ -100,6 +208,67 @@ struct ChildOutcome {
     stderr: Vec<u8>,
 }
 
+enum ChildError {
+    Fatal(String),
+    Retryable(String),
+}
+
+enum PromptInput {
+    Text(String),
+    DryRunStdinPlaceholder,
+    DryRunNone,
+}
+
+impl PromptInput {
+    fn text_for_routing_and_scan(&self) -> &str {
+        match self {
+            Self::Text(s) => s,
+            Self::DryRunStdinPlaceholder | Self::DryRunNone => "",
+        }
+    }
+
+    fn bytes_for_execution(&self) -> &[u8] {
+        match self {
+            Self::Text(s) => s.as_bytes(),
+            Self::DryRunStdinPlaceholder | Self::DryRunNone => &[],
+        }
+    }
+}
+
+struct DispatchError {
+    exit_code: i32,
+    message: String,
+    already_printed: bool,
+}
+
+impl DispatchError {
+    fn usage(msg: impl Into<String>) -> Self {
+        Self {
+            exit_code: 2,
+            message: msg.into(),
+            already_printed: false,
+        }
+    }
+
+    fn runtime(msg: impl Into<String>) -> Self {
+        Self {
+            exit_code: 1,
+            message: msg.into(),
+            already_printed: false,
+        }
+    }
+
+    fn secret_blocked(kind: &str) -> Self {
+        Self {
+            exit_code: 3,
+            message: format!(
+                "worker-dispatch secret-guard: blocked prompt matching {kind} (never send secrets to external workers)"
+            ),
+            already_printed: false,
+        }
+    }
+}
+
 fn print_help() {
     println!(
         "\
@@ -110,18 +279,30 @@ USAGE:
   worker-dispatch [OPTIONS] --stdin
 
 OPTIONS:
-  --profile <name>   Worker profile (default: explore)
-                       explore : opencode run -m opencode/deepseek-v4.1-flash-free
-                       fast    : opencode run -m nvidia/z-ai/glm-5.3-flash
-                       long    : opencode run -m amd/deepseek-v4.1-flash
-                       review  : opencode run -m nvidia/moonshotai/kimi-k3.1-pro
-                       dsh     : $HOME/.config/opencode/scripts/dsh-task.sh
-  --cwd <dir>        Working directory for child (also sets DSH_CWD for dsh)
-  --timeout <sec>    Wall-clock timeout in seconds (default: {DEFAULT_TIMEOUT_SECS})
-  --max-lines <N>    Max combined output lines before spilling to log (default: {DEFAULT_MAX_LINES})
-  --stdin            Read prompt text from stdin
-  --dry-run          Print exact child command & working dir and exit 0
-  -h, --help         Show this help message"
+  --profile <name>         Worker profile (default: auto)
+                             auto      : route by prompt/flags with up to 3 fallbacks
+                             explore   : {OPENCODE_EXPLORE_MODEL} (-> fast -> long)
+                             fast      : {OPENCODE_FAST_MODEL} (-> explore -> long)
+                             long      : {OPENCODE_LONG_MODEL} (-> explore -> fast)
+                             review    : {OPENCODE_REVIEW_MODEL} (-> fast -> explore)
+                             summarize : inline-only text summary (explore -> fast -> logfare)
+                             logfare   : {OPENCODE_LOGFARE_MODEL} (-> explore -> fast)
+                             dsh       : $HOME/.config/opencode/scripts/dsh-task.sh (no auto fallback)
+                             dsh-free  : dsh-task.sh free chain (subq -> iceman -> nvidia)
+  --cwd <dir>              Working directory for child (also sets DSH_CWD for dsh)
+  --timeout <sec>          Overall wall-clock timeout in seconds (default: {DEFAULT_TIMEOUT_SECS})
+  --attempt-timeout <sec>  Max seconds per single attempt (positive integer)
+  --max-attempts <1..=3>   Max fallback attempts (default: {DEFAULT_MAX_ATTEMPTS}, max: {HARD_MAX_ATTEMPTS})
+  --fallback               Enable fallback chain
+  --no-fallback            Disable fallback (run primary attempt only)
+  --inline-only            Declare prompt has inline text only (allows summarize/logfare in auto)
+  --dsh-patch <name|path>  Pass DSH_PATCH to dsh-task.sh (only with --profile dsh|dsh-free)
+  --no-archived            Do not pass --archived to `opencode run`
+  --max-lines <N>          Max combined output lines before spilling to log (default: {DEFAULT_MAX_LINES})
+  --stdin                  Read prompt text from stdin
+  --dry-run                Print resolved route, chain, and command then exit 0
+  -v, --verbose            Print routing decision and per-attempt diagnostics to stderr
+  -h, --help               Show this help message"
     );
 }
 
@@ -136,8 +317,13 @@ fn next_flag_value(
         }
         return Ok(val.to_string());
     }
-    iter.next()
-        .ok_or_else(|| format!("{flag} requires a value"))
+    let val = iter
+        .next()
+        .ok_or_else(|| format!("{flag} requires a value"))?;
+    if val.is_empty() {
+        return Err(format!("{flag} requires a non-empty value"));
+    }
+    Ok(val)
 }
 
 fn split_flag(arg: &str) -> (&str, Option<&str>) {
@@ -176,6 +362,26 @@ where
             cfg.dry_run = true;
             continue;
         }
+        if arg == "--fallback" {
+            cfg.fallback_override = Some(true);
+            continue;
+        }
+        if arg == "--no-fallback" {
+            cfg.fallback_override = Some(false);
+            continue;
+        }
+        if arg == "--inline-only" {
+            cfg.inline_only = true;
+            continue;
+        }
+        if arg == "--no-archived" {
+            cfg.archived = false;
+            continue;
+        }
+        if arg == "-v" || arg == "--verbose" {
+            cfg.verbose = true;
+            continue;
+        }
 
         let (flag, inline) = split_flag(&arg);
         match flag {
@@ -189,20 +395,48 @@ where
             }
             "--timeout" => {
                 let val = next_flag_value(flag, inline, &mut iter)?;
-                let secs: u64 = val
-                    .parse()
-                    .map_err(|_| format!("invalid --timeout `{val}` (expected positive integer)"))?;
+                let secs: u64 = val.parse().map_err(|_| {
+                    format!("invalid --timeout `{val}` (expected positive integer)")
+                })?;
                 if secs == 0 {
                     return Err("--timeout must be greater than 0".to_string());
                 }
                 cfg.timeout_secs = secs;
             }
+            "--attempt-timeout" => {
+                let val = next_flag_value(flag, inline, &mut iter)?;
+                let secs: u64 = val.parse().map_err(|_| {
+                    format!("invalid --attempt-timeout `{val}` (expected positive integer)")
+                })?;
+                if secs == 0 {
+                    return Err("--attempt-timeout must be greater than 0".to_string());
+                }
+                cfg.attempt_timeout_secs = Some(secs);
+            }
+            "--max-attempts" => {
+                let val = next_flag_value(flag, inline, &mut iter)?;
+                let n: usize = val.parse().map_err(|_| {
+                    format!(
+                        "invalid --max-attempts `{val}` (expected integer 1..={HARD_MAX_ATTEMPTS})"
+                    )
+                })?;
+                if !(1..=HARD_MAX_ATTEMPTS).contains(&n) {
+                    return Err(format!(
+                        "--max-attempts must be between 1 and {HARD_MAX_ATTEMPTS} (got {n})"
+                    ));
+                }
+                cfg.max_attempts = n;
+            }
             "--max-lines" => {
                 let val = next_flag_value(flag, inline, &mut iter)?;
-                let max: usize = val
-                    .parse()
-                    .map_err(|_| format!("invalid --max-lines `{val}` (expected non-negative integer)"))?;
+                let max: usize = val.parse().map_err(|_| {
+                    format!("invalid --max-lines `{val}` (expected non-negative integer)")
+                })?;
                 cfg.max_lines = max;
+            }
+            "--dsh-patch" => {
+                let val = next_flag_value(flag, inline, &mut iter)?;
+                cfg.dsh_patch = Some(val);
             }
             _ if arg.starts_with('-') => {
                 return Err(format!("unknown option `{arg}` (try --help)"));
@@ -211,6 +445,13 @@ where
                 cfg.prompt_parts.push(arg);
             }
         }
+    }
+
+    if cfg.dsh_patch.is_some() && !cfg.profile.allows_dsh_patch() {
+        return Err(format!(
+            "--dsh-patch is only supported with --profile dsh or dsh-free (got `{}`)",
+            cfg.profile.as_str()
+        ));
     }
 
     Ok(cfg)
@@ -223,13 +464,13 @@ fn home_dir() -> Result<PathBuf, String> {
     Ok(PathBuf::from(raw))
 }
 
-fn resolve_prompt(cfg: &Config) -> Result<Option<String>, String> {
+fn resolve_prompt(cfg: &Config) -> Result<PromptInput, String> {
     if cfg.read_stdin && !cfg.prompt_parts.is_empty() {
         return Err("cannot combine --stdin with positional prompt arguments".to_string());
     }
     if cfg.read_stdin {
         if cfg.dry_run {
-            return Ok(Some("<stdin>".to_string()));
+            return Ok(PromptInput::DryRunStdinPlaceholder);
         }
         let mut buf = String::new();
         io::stdin()
@@ -238,51 +479,358 @@ fn resolve_prompt(cfg: &Config) -> Result<Option<String>, String> {
         if buf.trim().is_empty() {
             return Err("empty prompt received from stdin".to_string());
         }
-        return Ok(Some(buf));
+        return Ok(PromptInput::Text(buf));
     }
     if !cfg.prompt_parts.is_empty() {
-        return Ok(Some(cfg.prompt_parts.join(" ")));
+        let joined = cfg.prompt_parts.join(" ");
+        if joined.trim().is_empty() {
+            return Err("prompt cannot be whitespace only".to_string());
+        }
+        return Ok(PromptInput::Text(joined));
     }
     if cfg.dry_run {
-        return Ok(None);
+        return Ok(PromptInput::DryRunNone);
     }
     Err("missing prompt (pass prompt arguments or --stdin; try --help)".to_string())
 }
 
-fn build_invocation(cfg: &Config, prompt: Option<String>) -> Result<ChildInvocation, String> {
-    let work_dir = match cfg.cwd {
-        Some(ref dir) => dir.clone(),
-        None => env::current_dir().map_err(|e| format!("failed to resolve current dir: {e}"))?,
+fn prefix_utf8(s: &str, max_bytes: usize) -> &str {
+    if s.len() <= max_bytes {
+        return s;
+    }
+    let mut end = max_bytes;
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}
+
+fn has_ascii_prefix_keyword(haystack_lower: &str, kw: &str) -> bool {
+    let bytes = haystack_lower.as_bytes();
+    let mut offset = 0;
+    while let Some(rel) = haystack_lower[offset..].find(kw) {
+        let idx = offset + rel;
+        let boundary_ok = idx == 0 || !bytes[idx - 1].is_ascii_alphanumeric();
+        if boundary_ok {
+            return true;
+        }
+        offset = idx + kw.len();
+    }
+    false
+}
+
+fn resolve_auto_route(prompt: &str, inline_only: bool) -> (Profile, &'static str) {
+    if inline_only {
+        return (Profile::Summarize, "inline-only text summary/transform");
+    }
+    if prompt.len() >= AUTO_LONG_THRESHOLD_BYTES {
+        return (Profile::Long, "prompt >= 100KB (long context)");
+    }
+
+    let head = prefix_utf8(prompt, AUTO_KEYWORD_PREFIX_BYTES);
+    let head_lower = head.to_ascii_lowercase();
+    let ascii_keywords = ["review", "audit", "security", "vulnerability", "regression"];
+    let jp_keywords = ["レビュー", "監査", "脆弱性", "セキュリティ", "回帰", "精査"];
+    if ascii_keywords
+        .iter()
+        .any(|kw| has_ascii_prefix_keyword(&head_lower, kw))
+        || jp_keywords.iter().any(|kw| head.contains(kw))
+    {
+        return (Profile::Review, "review/audit keyword in prompt");
+    }
+
+    (Profile::Explore, "default free exploration")
+}
+
+fn build_chain_for_profile(profile: Profile, dsh_patch: Option<&str>) -> Vec<AttemptTarget> {
+    match profile {
+        Profile::Auto | Profile::Explore => vec![
+            AttemptTarget::explore(),
+            AttemptTarget::fast(),
+            AttemptTarget::long(),
+        ],
+        Profile::Fast => vec![
+            AttemptTarget::fast(),
+            AttemptTarget::explore(),
+            AttemptTarget::long(),
+        ],
+        Profile::Long => vec![
+            AttemptTarget::long(),
+            AttemptTarget::explore(),
+            AttemptTarget::fast(),
+        ],
+        Profile::Review => vec![
+            AttemptTarget::review(),
+            AttemptTarget::fast(),
+            AttemptTarget::explore(),
+        ],
+        Profile::Summarize => vec![
+            AttemptTarget::explore(),
+            AttemptTarget::fast(),
+            AttemptTarget::logfare(),
+        ],
+        Profile::Logfare => vec![
+            AttemptTarget::logfare(),
+            AttemptTarget::explore(),
+            AttemptTarget::fast(),
+        ],
+        Profile::Dsh => vec![AttemptTarget::dsh(
+            "dsh",
+            dsh_patch.map(ToString::to_string),
+        )],
+        Profile::DshFree => {
+            if let Some(patch) = dsh_patch {
+                vec![AttemptTarget::dsh(
+                    "dsh-free:custom",
+                    Some(patch.to_string()),
+                )]
+            } else {
+                vec![
+                    AttemptTarget::dsh("dsh-free:subq", Some("subq".to_string())),
+                    AttemptTarget::dsh("dsh-free:iceman", Some("iceman".to_string())),
+                    AttemptTarget::dsh("dsh-free:nvidia", Some("nvidia".to_string())),
+                ]
+            }
+        }
+    }
+}
+
+fn resolve_execution_plan(
+    cfg: &Config,
+    prompt_for_routing: &str,
+) -> (Profile, &'static str, bool, Vec<AttemptTarget>) {
+    let (routed_profile, route_reason) = match cfg.profile {
+        Profile::Auto => resolve_auto_route(prompt_for_routing, cfg.inline_only),
+        other => (other, "explicit --profile"),
     };
 
+    let fallback_enabled = cfg
+        .fallback_override
+        .unwrap_or_else(|| routed_profile.default_fallback());
+    let limit = if fallback_enabled {
+        cfg.max_attempts.min(HARD_MAX_ATTEMPTS)
+    } else {
+        1
+    };
+
+    let mut chain = build_chain_for_profile(routed_profile, cfg.dsh_patch.as_deref());
+    chain.truncate(limit);
+
+    (routed_profile, route_reason, fallback_enabled, chain)
+}
+
+fn is_token_boundary(bytes: &[u8], idx: usize) -> bool {
+    if idx == 0 {
+        return true;
+    }
+    let prev = bytes[idx - 1];
+    !(prev.is_ascii_alphanumeric() || prev == b'_' || prev == b'-')
+}
+
+fn count_matching_bytes(slice: &[u8], pred: impl Fn(u8) -> bool) -> usize {
+    slice.iter().take_while(|&&b| pred(b)).count()
+}
+
+fn has_prefixed_secret(
+    text: &str,
+    prefix_a: &str,
+    prefix_b: &str,
+    min_body_len: usize,
+    exact_body_len: Option<usize>,
+    body_pred: impl Fn(u8) -> bool,
+) -> bool {
+    let bytes = text.as_bytes();
+    let a = prefix_a.as_bytes();
+    let b = prefix_b.as_bytes();
+    let total_prefix_len = a.len() + b.len();
+    if bytes.len() < total_prefix_len + min_body_len {
+        return false;
+    }
+
+    let mut i = 0;
+    while i + total_prefix_len <= bytes.len() {
+        if is_token_boundary(bytes, i)
+            && &bytes[i..i + a.len()] == a
+            && &bytes[i + a.len()..i + total_prefix_len] == b
+        {
+            let rest = &bytes[i + total_prefix_len..];
+            let body_len = count_matching_bytes(rest, &body_pred);
+            if let Some(exact) = exact_body_len {
+                let after = i + total_prefix_len + body_len;
+                let end_ok = after == bytes.len() || !bytes[after].is_ascii_alphanumeric();
+                if body_len == exact && end_ok {
+                    return true;
+                }
+            } else if body_len >= min_body_len {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+fn is_placeholder_secret_val(val: &str) -> bool {
+    if val.len() < 8 {
+        return true;
+    }
+    if val.starts_with('<') || val.starts_with('$') {
+        return true;
+    }
+    let lower = val.to_ascii_lowercase();
+    if lower.contains("your_")
+        || lower.contains("example")
+        || lower.contains("placeholder")
+        || lower.contains("changeme")
+        || lower.contains("redacted")
+        || lower.contains("dummy")
+    {
+        return true;
+    }
+    val.bytes().all(|b| b == b'x' || b == b'X' || b == b'*')
+}
+
+fn has_env_secret_assignment(text: &str) -> bool {
+    let var_prefixes = [
+        ("RADEON_", "API_KEY="),
+        ("LOGFARE_", "API_KEY="),
+        ("NVIDIA_", "API_KEY="),
+        ("OPENCODE_", "CONSOLE_TOKEN="),
+    ];
+    let bytes = text.as_bytes();
+    for (p1, p2) in var_prefixes {
+        let p1b = p1.as_bytes();
+        let p2b = p2.as_bytes();
+        let plen = p1b.len() + p2b.len();
+        let mut i = 0;
+        while i + plen <= bytes.len() {
+            let boundary_ok = i == 0 || bytes[i - 1].is_ascii_whitespace();
+            if boundary_ok
+                && &bytes[i..i + p1b.len()] == p1b
+                && &bytes[i + p1b.len()..i + plen] == p2b
+            {
+                let rest = &text[i + plen..];
+                let raw_tok = rest.split_whitespace().next().unwrap_or("");
+                let trimmed = raw_tok.trim_matches(|c| c == '"' || c == '\'');
+                if !is_placeholder_secret_val(trimmed) {
+                    return true;
+                }
+            }
+            i += 1;
+        }
+    }
+    false
+}
+
+fn scan_for_secrets(prompt: &str) -> Option<&'static str> {
+    if prompt.is_empty() {
+        return None;
+    }
+
+    let is_tok = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'-';
+    let is_alnum_underscore = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let is_alnum_dash = |b: u8| b.is_ascii_alphanumeric() || b == b'-';
+    let is_upper_alnum = |b: u8| b.is_ascii_uppercase() || b.is_ascii_digit();
+
+    if prompt.contains("-----BEGIN ") && prompt.contains("PRIVATE KEY-----") {
+        return Some("PEM private key");
+    }
+    if has_prefixed_secret(prompt, "sk-", "proj-", 20, None, is_tok)
+        || has_prefixed_secret(prompt, "sk-", "ant-", 20, None, is_tok)
+        || has_prefixed_secret(prompt, "s", "k-", 20, None, is_tok)
+    {
+        return Some("API secret key (sk-*)");
+    }
+    if has_prefixed_secret(prompt, "AI", "za", 30, None, is_tok) {
+        return Some("Google API key");
+    }
+    if has_prefixed_secret(prompt, "gh", "p_", 20, None, is_alnum_underscore)
+        || has_prefixed_secret(prompt, "gh", "o_", 20, None, is_alnum_underscore)
+        || has_prefixed_secret(prompt, "gh", "u_", 20, None, is_alnum_underscore)
+        || has_prefixed_secret(prompt, "gh", "s_", 20, None, is_alnum_underscore)
+        || has_prefixed_secret(prompt, "github_", "pat_", 20, None, is_alnum_underscore)
+    {
+        return Some("GitHub token");
+    }
+    if has_prefixed_secret(prompt, "AK", "IA", 16, Some(16), is_upper_alnum) {
+        return Some("AWS access key");
+    }
+    if has_prefixed_secret(prompt, "xox", "b-", 16, None, is_alnum_dash)
+        || has_prefixed_secret(prompt, "xox", "p-", 16, None, is_alnum_dash)
+        || has_prefixed_secret(prompt, "xap", "p-", 16, None, is_alnum_dash)
+    {
+        return Some("Slack token");
+    }
+    if has_prefixed_secret(prompt, "nv", "api-", 20, None, is_tok) {
+        return Some("NVIDIA API key");
+    }
+    if has_env_secret_assignment(prompt) {
+        return Some("provider key environment assignment");
+    }
+
+    None
+}
+
+fn resolve_work_dir(cfg: &Config) -> Result<PathBuf, String> {
+    match cfg.cwd {
+        Some(ref dir) => Ok(dir.clone()),
+        None => env::current_dir().map_err(|e| format!("failed to resolve current dir: {e}")),
+    }
+}
+
+fn build_invocation_for_target(
+    cfg: &Config,
+    target: &AttemptTarget,
+    work_dir: &Path,
+    attempt_timeout_secs: u64,
+) -> Result<ChildInvocation, String> {
     let mut extra_env = Vec::new();
-    let (program, mut args) = match cfg.profile.opencode_model() {
-        Some(model) => (
-            PathBuf::from("opencode"),
-            vec!["run".to_string(), "-m".to_string(), model.to_string()],
-        ),
-        None => {
+    let (program, args) = match &target.kind {
+        TargetKind::OpencodeModel(model) => {
+            let mut a = vec!["run".to_string()];
+            if cfg.archived {
+                a.push("--archived".to_string());
+            }
+            a.push("-m".to_string());
+            a.push((*model).to_string());
+            (PathBuf::from("opencode"), a)
+        }
+        TargetKind::Dsh { patch } => {
             let script = home_dir()?.join(".config/opencode/scripts/dsh-task.sh");
             if let Some(ref dir) = cfg.cwd {
                 extra_env.push(("DSH_CWD".to_string(), dir.to_string_lossy().into_owned()));
             }
+            if let Some(p) = patch {
+                extra_env.push(("DSH_PATCH".to_string(), p.clone()));
+            }
             if env::var_os("DSH_TIMEOUT").is_none() {
-                extra_env.push(("DSH_TIMEOUT".to_string(), cfg.timeout_secs.to_string()));
+                extra_env.push(("DSH_TIMEOUT".to_string(), attempt_timeout_secs.to_string()));
             }
             (script, Vec::new())
         }
     };
 
-    if let Some(p) = prompt {
-        args.push(p);
-    }
-
     Ok(ChildInvocation {
         program,
         args,
-        work_dir,
+        work_dir: work_dir.to_path_buf(),
         extra_env,
     })
+}
+
+fn effective_attempt_budget(
+    cfg: &Config,
+    target: &AttemptTarget,
+    remaining: Duration,
+    is_last: bool,
+) -> Duration {
+    if let Some(override_secs) = cfg.attempt_timeout_secs {
+        return remaining.min(Duration::from_secs(override_secs));
+    }
+    if is_last {
+        return remaining;
+    }
+    remaining.min(Duration::from_secs(target.default_cap_secs))
 }
 
 fn shell_quote(s: &str) -> String {
@@ -296,8 +844,39 @@ fn shell_quote(s: &str) -> String {
     format!("'{escaped}'")
 }
 
-fn print_dry_run(inv: &ChildInvocation) {
+fn print_dry_run(
+    cfg: &Config,
+    routed_profile: Profile,
+    route_reason: &str,
+    fallback_enabled: bool,
+    chain: &[AttemptTarget],
+    inv: &ChildInvocation,
+) {
+    println!("profile: {}", cfg.profile.as_str());
+    println!("route: {} ({route_reason})", routed_profile.as_str());
     println!("cwd: {}", inv.work_dir.display());
+    println!(
+        "fallback: {} (max_attempts={})",
+        if fallback_enabled {
+            "enabled"
+        } else {
+            "disabled"
+        },
+        chain.len()
+    );
+
+    let total_budget = Duration::from_secs(cfg.timeout_secs);
+    let chain_desc: Vec<String> = chain
+        .iter()
+        .enumerate()
+        .map(|(idx, t)| {
+            let is_last = idx + 1 == chain.len();
+            let cap_secs = effective_attempt_budget(cfg, t, total_budget, is_last).as_secs();
+            format!("{}:{} (cap={}s)", idx + 1, t.label, cap_secs)
+        })
+        .collect();
+    println!("chain: {}", chain_desc.join(", "));
+
     for (k, v) in &inv.extra_env {
         println!("env: {k}={}", shell_quote(v));
     }
@@ -306,10 +885,12 @@ fn print_dry_run(inv: &ChildInvocation) {
     for a in &inv.args {
         parts.push(shell_quote(a));
     }
-    println!("cmd: {}", parts.join(" "));
+    println!("cmd: {} [prompt via stdin]", parts.join(" "));
 }
 
-fn spawn_reader<R: Read + Send + 'static>(pipe: Option<R>) -> thread::JoinHandle<io::Result<Vec<u8>>> {
+fn spawn_reader<R: Read + Send + 'static>(
+    pipe: Option<R>,
+) -> thread::JoinHandle<io::Result<Vec<u8>>> {
     thread::spawn(move || {
         let mut buf = Vec::new();
         if let Some(mut reader) = pipe {
@@ -319,32 +900,60 @@ fn spawn_reader<R: Read + Send + 'static>(pipe: Option<R>) -> thread::JoinHandle
     })
 }
 
-fn run_child_with_timeout(inv: &ChildInvocation, timeout_secs: u64) -> Result<ChildOutcome, String> {
+fn spawn_writer(pipe: Option<ChildStdin>, data: Vec<u8>) -> thread::JoinHandle<io::Result<()>> {
+    thread::spawn(move || {
+        if let Some(mut writer) = pipe {
+            match writer.write_all(&data) {
+                Ok(()) => {}
+                Err(e) if e.kind() == io::ErrorKind::BrokenPipe => return Ok(()),
+                Err(e) => return Err(e),
+            }
+            match writer.flush() {
+                Ok(()) => {}
+                Err(e) if e.kind() == io::ErrorKind::BrokenPipe => return Ok(()),
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(())
+    })
+}
+
+fn run_child_with_timeout(
+    inv: &ChildInvocation,
+    timeout: Duration,
+    stdin_bytes: &[u8],
+) -> Result<ChildOutcome, ChildError> {
     if !inv.work_dir.is_dir() {
-        return Err(format!(
+        return Err(ChildError::Fatal(format!(
             "working directory does not exist or is not a directory: {}",
             inv.work_dir.display()
-        ));
+        )));
     }
 
     let mut cmd = Command::new(&inv.program);
     cmd.args(&inv.args)
         .current_dir(&inv.work_dir)
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     for (k, v) in &inv.extra_env {
         cmd.env(k, v);
     }
 
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("failed to spawn {}: {e}", inv.program.display()))?;
+    let mut child = cmd.spawn().map_err(|e| {
+        let msg = format!("failed to spawn {}: {e}", inv.program.display());
+        if e.kind() == io::ErrorKind::NotFound {
+            ChildError::Fatal(msg)
+        } else {
+            ChildError::Retryable(msg)
+        }
+    })?;
 
+    let writer_handle = spawn_writer(child.stdin.take(), stdin_bytes.to_vec());
     let stdout_handle = spawn_reader(child.stdout.take());
     let stderr_handle = spawn_reader(child.stderr.take());
 
-    let deadline = Instant::now() + Duration::from_secs(timeout_secs);
+    let deadline = Instant::now() + timeout;
     let mut timed_out = false;
     let status = loop {
         match child.try_wait() {
@@ -360,19 +969,27 @@ fn run_child_with_timeout(inv: &ChildInvocation, timeout_secs: u64) -> Result<Ch
             Err(e) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(format!("failed waiting for child process: {e}"));
+                return Err(ChildError::Retryable(format!(
+                    "failed waiting for child process: {e}"
+                )));
             }
         }
     };
 
+    let _ = writer_handle
+        .join()
+        .map_err(|_| ChildError::Retryable("stdin writer thread panicked".to_string()))?
+        .map_err(|e| ChildError::Retryable(format!("failed writing child stdin: {e}")))?;
+
     let stdout = stdout_handle
         .join()
-        .map_err(|_| "stdout reader thread panicked".to_string())?
-        .map_err(|e| format!("failed reading child stdout: {e}"))?;
+        .map_err(|_| ChildError::Retryable("stdout reader thread panicked".to_string()))?
+        .map_err(|e| ChildError::Retryable(format!("failed reading child stdout: {e}")))?;
+
     let stderr = stderr_handle
         .join()
-        .map_err(|_| "stderr reader thread panicked".to_string())?
-        .map_err(|e| format!("failed reading child stderr: {e}"))?;
+        .map_err(|_| ChildError::Retryable("stderr reader thread panicked".to_string()))?
+        .map_err(|e| ChildError::Retryable(format!("failed reading child stderr: {e}")))?;
 
     Ok(ChildOutcome {
         status,
@@ -401,7 +1018,11 @@ fn build_combined_output(stdout: &str, stderr: &str) -> String {
 
 fn open_unique_log_file(log_dir: &Path, unix_ts: u64) -> Result<(PathBuf, fs::File), String> {
     let primary = log_dir.join(format!("{unix_ts}.log"));
-    match OpenOptions::new().write(true).create_new(true).open(&primary) {
+    match OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&primary)
+    {
         Ok(file) => return Ok((primary, file)),
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
         Err(e) => return Err(format!("failed creating log {}: {e}", primary.display())),
@@ -414,13 +1035,20 @@ fn open_unique_log_file(log_dir: &Path, unix_ts: u64) -> Result<(PathBuf, fs::Fi
         } else {
             log_dir.join(format!("{unix_ts}-{pid}-{seq}.log"))
         };
-        match OpenOptions::new().write(true).create_new(true).open(&candidate) {
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
             Ok(file) => return Ok((candidate, file)),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(format!("failed creating log {}: {e}", candidate.display())),
         }
     }
-    Err(format!("exhausted unique log filenames in {}", log_dir.display()))
+    Err(format!(
+        "exhausted unique log filenames in {}",
+        log_dir.display()
+    ))
 }
 
 fn save_combined_log(combined: &str) -> Result<PathBuf, String> {
@@ -499,41 +1127,350 @@ fn emit_outcome(outcome: &ChildOutcome, max_lines: usize) -> Result<(), String> 
     Ok(())
 }
 
-fn run_main() -> Result<i32, String> {
-    let cfg = parse_args(env::args().skip(1))?;
+fn failure_reason(outcome: &ChildOutcome) -> String {
+    if outcome.timed_out {
+        return "timeout".to_string();
+    }
+    match outcome.status.and_then(|s| s.code()) {
+        Some(0) => "empty-stdout".to_string(),
+        Some(code) => format!("exit={code}"),
+        None => "signal".to_string(),
+    }
+}
+
+fn is_successful_outcome(outcome: &ChildOutcome) -> bool {
+    !outcome.timed_out
+        && outcome.status.is_some_and(|s| s.success())
+        && !String::from_utf8_lossy(&outcome.stdout).trim().is_empty()
+}
+
+fn run_main() -> Result<i32, DispatchError> {
+    let cfg = parse_args(env::args().skip(1)).map_err(DispatchError::usage)?;
     if cfg.show_help {
         print_help();
         return Ok(0);
     }
 
-    let prompt = resolve_prompt(&cfg)?;
-    let inv = build_invocation(&cfg, prompt)?;
+    let prompt_input = resolve_prompt(&cfg).map_err(DispatchError::usage)?;
+    let routing_text = prompt_input.text_for_routing_and_scan();
+
+    if let Some(kind) = scan_for_secrets(routing_text) {
+        return Err(DispatchError::secret_blocked(kind));
+    }
+
+    let (routed_profile, route_reason, fallback_enabled, chain) =
+        resolve_execution_plan(&cfg, routing_text);
+    let work_dir = resolve_work_dir(&cfg).map_err(DispatchError::runtime)?;
 
     if cfg.dry_run {
-        print_dry_run(&inv);
+        let primary = &chain[0];
+        let total_budget = Duration::from_secs(cfg.timeout_secs);
+        let first_budget = effective_attempt_budget(&cfg, primary, total_budget, chain.len() == 1);
+        let inv =
+            build_invocation_for_target(&cfg, primary, &work_dir, first_budget.as_secs().max(1))
+                .map_err(DispatchError::runtime)?;
+        print_dry_run(
+            &cfg,
+            routed_profile,
+            route_reason,
+            fallback_enabled,
+            &chain,
+            &inv,
+        );
         return Ok(0);
     }
 
-    let outcome = run_child_with_timeout(&inv, cfg.timeout_secs)?;
-    emit_outcome(&outcome, cfg.max_lines)?;
-
-    if outcome.timed_out {
+    if cfg.verbose {
+        let labels: Vec<&str> = chain.iter().map(|t| t.label).collect();
         eprintln!(
-            "worker-dispatch: timed out after {}s (killed child)",
+            "[worker-dispatch] route={} ({route_reason}), fallback={}, chain=[{}]",
+            routed_profile.as_str(),
+            fallback_enabled,
+            labels.join(" -> ")
+        );
+    }
+
+    let stdin_bytes = prompt_input.bytes_for_execution();
+    let overall_start = Instant::now();
+    let total_deadline = overall_start + Duration::from_secs(cfg.timeout_secs);
+
+    let mut tried_labels: Vec<&'static str> = Vec::with_capacity(chain.len());
+    let mut last_outcome: Option<ChildOutcome> = None;
+    let mut last_err_msg: Option<String> = None;
+    let mut stopped_on_budget = false;
+
+    for (idx, target) in chain.iter().enumerate() {
+        let remaining = total_deadline.saturating_duration_since(Instant::now());
+        if remaining < Duration::from_secs(MIN_REMAINING_SECS) {
+            stopped_on_budget = true;
+            break;
+        }
+
+        let is_last = idx + 1 == chain.len();
+        let budget = effective_attempt_budget(&cfg, target, remaining, is_last);
+        let budget_secs = budget.as_secs().max(1);
+        let inv = build_invocation_for_target(&cfg, target, &work_dir, budget_secs)
+            .map_err(DispatchError::runtime)?;
+
+        if cfg.verbose {
+            eprintln!(
+                "[worker-dispatch] attempt {}/{}: {} (budget={}s)",
+                idx + 1,
+                chain.len(),
+                target.label,
+                budget_secs
+            );
+        }
+
+        let attempt_start = Instant::now();
+        tried_labels.push(target.label);
+
+        match run_child_with_timeout(&inv, budget, stdin_bytes) {
+            Ok(outcome) => {
+                if cfg.verbose {
+                    eprintln!(
+                        "[worker-dispatch] attempt {} finished in {:.2}s (status={}, timed_out={}, stdout_bytes={})",
+                        target.label,
+                        attempt_start.elapsed().as_secs_f64(),
+                        outcome
+                            .status
+                            .and_then(|s| s.code())
+                            .map_or_else(|| "none".to_string(), |c| c.to_string()),
+                        outcome.timed_out,
+                        outcome.stdout.len()
+                    );
+                }
+                if is_successful_outcome(&outcome) {
+                    emit_outcome(&outcome, cfg.max_lines).map_err(DispatchError::runtime)?;
+                    return Ok(0);
+                }
+
+                let reason = failure_reason(&outcome);
+                if let Some(next_target) = chain.get(idx + 1) {
+                    eprintln!(
+                        "[worker-dispatch] fallback: {} ({reason}) -> {}",
+                        target.label, next_target.label
+                    );
+                }
+                last_outcome = Some(outcome);
+                last_err_msg = None;
+            }
+            Err(ChildError::Fatal(msg)) => {
+                return Err(DispatchError::runtime(msg));
+            }
+            Err(ChildError::Retryable(msg)) => {
+                if let Some(next_target) = chain.get(idx + 1) {
+                    eprintln!(
+                        "[worker-dispatch] fallback: {} (spawn/io error: {msg}) -> {}",
+                        target.label, next_target.label
+                    );
+                }
+                last_outcome = None;
+                last_err_msg = Some(msg);
+            }
+        }
+    }
+
+    if let Some(ref outcome) = last_outcome {
+        emit_outcome(outcome, cfg.max_lines).map_err(DispatchError::runtime)?;
+    }
+
+    eprintln!(
+        "[worker-dispatch] all {} attempts failed (tried: {}); escalate to parent",
+        tried_labels.len(),
+        tried_labels.join(", ")
+    );
+
+    if stopped_on_budget || last_outcome.as_ref().is_some_and(|o| o.timed_out) {
+        eprintln!(
+            "worker-dispatch: timed out after {}s budget",
             cfg.timeout_secs
         );
         return Ok(124);
     }
 
-    Ok(outcome.status.and_then(|s| s.code()).unwrap_or(1))
+    if let Some(msg) = last_err_msg {
+        return Err(DispatchError {
+            exit_code: 1,
+            message: msg,
+            already_printed: false,
+        });
+    }
+
+    let code = last_outcome
+        .and_then(|o| o.status)
+        .and_then(|s| s.code())
+        .filter(|&c| c != 0)
+        .unwrap_or(1);
+    Ok(code)
 }
 
 fn main() {
     match run_main() {
         Ok(code) => std::process::exit(code),
-        Err(msg) => {
-            eprintln!("worker-dispatch error: {msg}");
-            std::process::exit(2);
+        Err(err) => {
+            if !err.already_printed {
+                if err.exit_code == 3 {
+                    eprintln!("{}", err.message);
+                } else {
+                    eprintln!("worker-dispatch error: {}", err.message);
+                }
+            }
+            std::process::exit(err.exit_code);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse_vec(args: &[&str]) -> Result<Config, String> {
+        parse_args(args.iter().map(|s| (*s).to_string()))
+    }
+
+    #[test]
+    fn auto_routes_prompt_categories() {
+        assert_eq!(
+            resolve_auto_route("Find all calls to worker-dispatch", false).0,
+            Profile::Explore
+        );
+        assert_eq!(
+            resolve_auto_route("Please review this pull request", false).0,
+            Profile::Review
+        );
+        assert_eq!(
+            resolve_auto_route("この変更をレビューして問題点を挙げて", false).0,
+            Profile::Review
+        );
+        assert_eq!(
+            resolve_auto_route("セキュリティ監査を実施して", false).0,
+            Profile::Review
+        );
+        assert_eq!(
+            resolve_auto_route("Summarize this text", true).0,
+            Profile::Summarize
+        );
+
+        let huge = "a".repeat(AUTO_LONG_THRESHOLD_BYTES);
+        assert_eq!(resolve_auto_route(&huge, false).0, Profile::Long);
+
+        // A keyword after the 2000-byte head must not trigger review mode.
+        let tail_review = format!(
+            "{} please review later",
+            "x".repeat(AUTO_KEYWORD_PREFIX_BYTES + 20)
+        );
+        assert_eq!(resolve_auto_route(&tail_review, false).0, Profile::Explore);
+
+        // "preview" should not trigger "review".
+        assert_eq!(
+            resolve_auto_route("Show a preview of the layout", false).0,
+            Profile::Explore
+        );
+    }
+
+    #[test]
+    fn prefix_utf8_handles_multibyte_boundaries_without_panic() {
+        let jp = "あ".repeat(900); // 2700 bytes, 3 bytes per char
+        let head = prefix_utf8(&jp, AUTO_KEYWORD_PREFIX_BYTES);
+        assert!(head.len() <= AUTO_KEYWORD_PREFIX_BYTES);
+        assert!(head.is_char_boundary(head.len()));
+        assert_eq!(head.chars().count(), AUTO_KEYWORD_PREFIX_BYTES / 3);
+    }
+
+    #[test]
+    fn policy_invariants_for_fallback_chains() {
+        for p in [
+            Profile::Auto,
+            Profile::Explore,
+            Profile::Fast,
+            Profile::Long,
+            Profile::Review,
+        ] {
+            let chain = build_chain_for_profile(p, None);
+            assert!(chain.len() <= HARD_MAX_ATTEMPTS);
+            for t in chain {
+                match t.kind {
+                    TargetKind::Dsh { .. } => panic!("dsh must never be in {p:?} chain"),
+                    TargetKind::OpencodeModel(m) => {
+                        assert_ne!(
+                            m, OPENCODE_LOGFARE_MODEL,
+                            "logfare must not be in {p:?} chain"
+                        );
+                    }
+                }
+            }
+        }
+
+        let sum_chain = build_chain_for_profile(Profile::Summarize, None);
+        assert_eq!(sum_chain[2].label, "logfare");
+
+        let dsh_free_chain = build_chain_for_profile(Profile::DshFree, None);
+        assert_eq!(dsh_free_chain.len(), 3);
+        let patches: Vec<Option<&str>> = dsh_free_chain
+            .iter()
+            .map(|t| match &t.kind {
+                TargetKind::Dsh { patch } => patch.as_deref(),
+                TargetKind::OpencodeModel(_) => panic!("expected dsh target"),
+            })
+            .collect();
+        assert_eq!(patches, vec![Some("subq"), Some("iceman"), Some("nvidia")]);
+
+        let dsh_cfg = parse_vec(&["--profile", "dsh", "hello"]).unwrap();
+        let (_, _, fb_dsh, dsh_chain) = resolve_execution_plan(&dsh_cfg, "hello");
+        assert!(!fb_dsh);
+        assert_eq!(dsh_chain.len(), 1);
+    }
+
+    #[test]
+    fn cli_flag_validation_rules() {
+        assert!(parse_vec(&["--max-attempts", "0", "hi"]).is_err());
+        assert!(parse_vec(&["--max-attempts", "4", "hi"]).is_err());
+        assert!(parse_vec(&["--max-attempts", "2", "hi"]).is_ok());
+
+        assert!(parse_vec(&["--attempt-timeout", "0", "hi"]).is_err());
+        assert!(parse_vec(&["--profile", "explore", "--dsh-patch", "subq", "hi"]).is_err());
+        assert!(parse_vec(&["--profile", "dsh-free", "--dsh-patch", "nvidia", "hi"]).is_ok());
+        assert!(parse_vec(&["--profile", "dsh", "--dsh-patch", "amd", "hi"]).is_ok());
+    }
+
+    #[test]
+    fn secret_guard_detects_synthetic_patterns_and_ignores_benign_text() {
+        let pem = format!("{}{}{}\nbody", "-----BEGIN ", "RSA PRIVATE ", "KEY-----");
+        assert!(scan_for_secrets(&pem).is_some());
+
+        let openai = format!("{}{}", "sk-proj-", "A1b2C3d4E5f6G7h8I9j0K1");
+        assert!(scan_for_secrets(&openai).is_some());
+
+        let google = format!("{}{}{}", "AI", "za", "SyAbCdEfGhIjKlMnOpQrStUvWxYz0123456");
+        assert!(scan_for_secrets(&google).is_some());
+
+        let gh = format!("{}{}{}", "gh", "p_", "a".repeat(36));
+        assert!(scan_for_secrets(&gh).is_some());
+
+        let aws = format!("{}{}{}", "AK", "IA", "IOSFODNN7EXAMPLE");
+        assert!(scan_for_secrets(&aws).is_some());
+
+        let slack = format!("{}{}{}", "xox", "b-", "1234567890-abcdef123456");
+        assert!(scan_for_secrets(&slack).is_some());
+
+        let nv = format!("{}{}{}", "nv", "api-", "AbCdEfGhIjKlMnOpQrStUvWx");
+        assert!(scan_for_secrets(&nv).is_some());
+
+        let env_assign = format!("{}{}=my_real_secret_value_123", "NVIDIA_", "API_KEY");
+        assert!(scan_for_secrets(&env_assign).is_some());
+
+        // Benign / placeholder values must pass.
+        assert!(scan_for_secrets("NVIDIA_API_KEY=$NVIDIA_API_KEY").is_none());
+        assert!(scan_for_secrets("NVIDIA_API_KEY=<redacted>").is_none());
+        assert!(scan_for_secrets("check task-sk-short-id and AKIA123").is_none());
+        assert!(scan_for_secrets("Summarize worker-dispatch.rs without secrets").is_none());
+    }
+
+    #[test]
+    fn build_combined_output_formats_streams() {
+        assert_eq!(build_combined_output("out\n", ""), "out\n");
+        assert_eq!(build_combined_output("", "err\n"), "err\n");
+        assert_eq!(build_combined_output("out", "err"), "out\n[stderr]\nerr");
     }
 }
