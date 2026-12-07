@@ -7,6 +7,23 @@ rag_dir="${RAG_DIR:-$HOME/document/deepseek-harness/default-workspace/rag_poc}"
 log="${RAG_LOG:-$HOME/.local/share/rag-maintain.log}"
 ragcore="${RAGCORE_BIN:-$HOME/.local/bin/ragcore}"
 
+# Prefer the OpenCode Go embedding endpoint (OpenAI-compatible) when the
+# console token is available; fall back to a local llama-server otherwise.
+if [ -z "${OPENCODE_API_KEY:-}" ] && [ -r "$HOME/.dsh/.env" ]; then
+	token="$(grep -m1 '^OPENCODE_CONSOLE_TOKEN=' "$HOME/.dsh/.env" | cut -d= -f2-)"
+	[ -n "$token" ] && export OPENCODE_API_KEY="$token"
+	unset token
+fi
+if [ -n "${OPENCODE_API_KEY:-}" ]; then
+	export RAG_CLOUD_ENABLED="${RAG_CLOUD_ENABLED:-1}"
+	export RAG_CLOUD_BASE_URL="${RAG_CLOUD_BASE_URL:-https://opencode.ai/inference/go/openai/v1}"
+	export RAG_CLOUD_EMBED_MODEL="${RAG_CLOUD_EMBED_MODEL:-gemini-embedding-2}"
+	export RAG_ALLOW_REMOTE_ENDPOINTS="${RAG_ALLOW_REMOTE_ENDPOINTS:-1}"
+	export RAG_ALLOWED_ENDPOINT_HOSTS="${RAG_ALLOWED_ENDPOINT_HOSTS:-opencode.ai}"
+	export RAG_VECTOR_SIZE="${RAG_VECTOR_SIZE:-3072}"
+	export RAG_COLLECTION="${RAG_COLLECTION:-rag_cloud_3072}"
+fi
+
 mkdir -p "$(dirname "$log")"
 {
 	printf '[%s] start\n' "$(date -Is)"
