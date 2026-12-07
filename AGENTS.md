@@ -21,7 +21,8 @@
   プロジェクトは `.opencode/skills` / `.claude/skills` / `.agents/skills` 等。
   同一IDは後登録のソースが優先されるため、意図的な上書き以外で重複IDを作らない。
   - `~/.config/opencode/skills` は 2026-11-12 に廃止。旧複製を置かない。
-- opencode 標準スキル（`find-skills` / `opencode` / `report`）: スキルの探索・インストール、opencode本体の仕様確認、不具合報告に使う。新しいスキルのインストールはユーザー承認後に行う。
+- opencode 標準スキル（`find-skills` / `opencode` / `report`）:
+  スキルの探索・インストール、opencode本体の仕様確認、不具合報告に使う。新しいスキルのインストールはユーザー承認後に行う。
 - シェル実行ツール: `shell`（対話・検証）、`bash`（背景実行）。ファイル操作は `read` / `write` / `edit` / `glob` / `grep`、スキルは `skill`、委譲は `subagent`。
 
 ## 2. サブエージェント（opencode固有）
@@ -74,8 +75,10 @@ Code Mode（`execute` 内の `tools[...]`）経由で行う。ツール名は推
 
 memoryは自動で想起・保存される仕組みではなく、モデルが次の基準に従って明示的に呼び出す。呼び出しは Code Mode（`execute` 内の `tools.memory`）経由とする。
 
-- 想起: セッション開始時、または過去の判断・環境が前提になりそうな場合に限り `search_nodes` を原則1回実行する。候補は `open_nodes` で本文を確認してから使う。想起内容は Runtime Proof より優先しない。
-- 過去の出来事・会話の再想起は、memory ではなく `~/.config/opencode/scripts/session-search.py` で raw log を検索する。設計は `~/.agents/references/agent-memory.md` を参照し、会話ログや進捗を memory へ複製しない。
+- 想起: セッション開始時、または過去の判断・環境が前提になりそうな場合に限り `search_nodes` を原則1回実行する。候補は `open_nodes` で本文を確認してから使う。想起内容は Runtime Proof
+  より優先しない。
+- 過去の出来事・会話の再想起は、memory ではなく `~/.config/opencode/scripts/session-search.py` で raw log を検索する。設計は
+  `~/.agents/references/agent-memory.md` を参照し、会話ログや進捗を memory へ複製しない。
 - 保存: 次回以降に再利用する「判断」「環境」「手順」「却下理由」に限定する。
   一時的な作業ログ・進捗・TODOの正文は保存しない（TODOは `~/.config/opencode/todo.md` が正）。
   秘密情報・認証情報・非公開URL・非公開コードは保存しない。
@@ -108,7 +111,8 @@ memoryは自動で想起・保存される仕組みではなく、モデルが�
 判断ルール:
 
 - ローカルで解決できる調査にはMCPを使わない。
-- 安い選択肢から試す（`basic` → `advanced` → `research` / `crawl` の順）。`advanced` は、日付・ドメイン・カテゴリのフィルタが必須、`basic` の結果不足または直近/ニッチ、表・埋め込み・JS依存ページの抽出、複数ファセットを1回で網羅する必要がある場合だけ使う。
+- 安い選択肢から試す（`basic` → `advanced` → `research` / `crawl` の順）。`advanced` は、日付・ドメイン・カテゴリのフィルタが必須、`basic`
+  の結果不足または直近/ニッチ、表・埋め込み・JS依存ページの抽出、複数ファセットを1回で網羅する必要がある場合だけ使う。
 - 同じ検索を exa と tavily に重複して投げない。失敗時は別プロバイダを1回だけ試し、連続リトライしない。結果が足りない場合だけ一段階上げる。
 - `context7` は `resolve-library-id` → `query-docs` の順で使い、`topic` とバージョンを指定する。
 - 組み込み `websearch` は無効。URL取得が必要なら `webfetch` を使う。複雑タスクの分解はモデル内蔵の推論で行う。
@@ -124,14 +128,26 @@ memoryは自動で想起・保存される仕組みではなく、モデルが�
 - エージェント仕様: <https://opencode.ai/v2/docs/agents>
 
 <!-- context7 -->
-Use Context7 MCP to fetch current documentation whenever the user asks about a library, framework, SDK, API, CLI tool, or cloud service — even well-known ones like React, Next.js, Prisma, Express, Tailwind, Django, or Spring Boot. This includes API syntax, configuration, version migration, porting code between libraries, platforms, or SQL dialects, library-specific debugging, setup instructions, and CLI tool usage. Use even when you think you know the answer — your training data may not reflect recent changes. Prefer this over web search for library docs.
+Use Context7 MCP to fetch current documentation whenever the user asks about a library, framework, SDK, API, CLI tool,
+or cloud service — even well-known ones like React, Next.js, Prisma, Express, Tailwind, Django, or Spring Boot. This
+includes API syntax, configuration, version migration, porting code between libraries, platforms, or SQL dialects,
+library-specific debugging, setup instructions, and CLI tool usage. Use even when you think you know the answer — your
+training data may not reflect recent changes. Prefer this over web search for library docs.
 
-Do not use for: refactoring, debugging, or reviewing code that does not depend on a library or platform API, or general programming concepts.
+Do not use for: refactoring, debugging, or reviewing code that does not depend on a library or platform API, or general
+programming concepts.
 
 ## Steps
 
-1. Always start with `resolve-library-id` using the library name and what to look up in the library's documentation, unless the user provides an exact library ID in `/org/project` format
-2. Pick the best match (ID format: `/org/project`) by: exact name match, description relevance, code snippet count, source reputation (High/Medium preferred), and benchmark score (higher is better). If results don't look right, try alternate names or queries (e.g., "next.js" not "nextjs", or rephrase the question). Use version-specific IDs when the user mentions a version
-3. `query-docs` with the selected library ID and what to look up in the library's documentation (not single words), scoped to a single concept. If the question spans multiple distinct concepts (e.g. routing and auth and caching), make a separate `query-docs` call per concept with the same library ID, unless the question is about how the concepts interact — combined queries dilute ranking and return shallow results for each topic
+1. Always start with `resolve-library-id` using the library name and what to look up in the library's documentation,
+   unless the user provides an exact library ID in `/org/project` format
+2. Pick the best match (ID format: `/org/project`) by: exact name match, description relevance, code snippet count,
+   source reputation (High/Medium preferred), and benchmark score (higher is better). If results don't look right, try
+   alternate names or queries (e.g., "next.js" not "nextjs", or rephrase the question). Use version-specific IDs when
+   the user mentions a version
+3. `query-docs` with the selected library ID and what to look up in the library's documentation (not single words),
+   scoped to a single concept. If the question spans multiple distinct concepts (e.g. routing and auth and caching),
+   make a separate `query-docs` call per concept with the same library ID, unless the question is about how the concepts
+   interact — combined queries dilute ranking and return shallow results for each topic
 4. Answer using the fetched docs
 <!-- context7 -->
