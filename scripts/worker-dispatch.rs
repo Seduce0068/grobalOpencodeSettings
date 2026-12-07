@@ -345,8 +345,8 @@ OPTIONS:
                              review     : {OPENCODE_REVIEW_MODEL} (-> fast -> explore|gemini-api)
                              summarize  : inline-only text summary (explore -> fast -> logfare)
                              logfare    : {OPENCODE_LOGFARE_MODEL} (-> explore -> fast)
-                             dsh        : $HOME/.config/opencode/scripts/dsh-task.sh (no auto fallback)
-                             dsh-free   : dsh-task.sh free chain (subq -> iceman -> nvidia)
+                             dsh        : $HOME/.config/opencode/scripts/dsh-task.rs (no auto fallback)
+                             dsh-free   : dsh-task.rs free chain (subq -> iceman -> nvidia)
                              gemini-api : Tier 1 Gemini API (-> explore -> fast)
                              gemini-pro : Gemini 4 Hydrogen -> Neon -> 3.6 Flash via API
                              colab-llm  : Colab GPU local Ollama tunnel (-> explore -> fast)
@@ -360,7 +360,7 @@ OPTIONS:
   --inline-only            Declare prompt has inline text only (allows summarize/logfare in auto)
   --dsh-auto               Enable opencode + dsh-free load balancing in auto explore (default)
   --no-dsh-auto            Disable dsh-free load balancing in auto explore (or WORKER_DISPATCH_AUTO_DSH=0)
-  --dsh-patch <name|path>  Pass DSH_PATCH to dsh-task.sh (only with --profile dsh|dsh-free)
+  --dsh-patch <name|path>  Pass DSH_PATCH to dsh-task.rs (only with --profile dsh|dsh-free)
   --gemini-model <name>    Override Gemini API model (only with --profile gemini-api|gemini-pro)
   --colab-model <name>     Override Colab Ollama model (only with --profile colab-llm)
   --no-archived            Do not pass --archived to `opencode run`
@@ -795,7 +795,7 @@ fn env_falsy(name: &str) -> bool {
 
 fn dsh_task_script_exists() -> bool {
     home_dir()
-        .map(|h| h.join(".config/opencode/scripts/dsh-task.sh").is_file())
+        .map(|h| h.join(".config/opencode/scripts/dsh-task.rs").is_file())
         .unwrap_or(false)
 }
 
@@ -1138,7 +1138,7 @@ fn build_invocation_for_target(
             (PathBuf::from("opencode"), a)
         }
         TargetKind::Dsh { patch } => {
-            let script = home_dir()?.join(".config/opencode/scripts/dsh-task.sh");
+            let script = home_dir()?.join(".config/opencode/scripts/dsh-task.rs");
             if let Some(ref dir) = cfg.cwd {
                 extra_env.push(("DSH_CWD".to_string(), dir.to_string_lossy().into_owned()));
             }
