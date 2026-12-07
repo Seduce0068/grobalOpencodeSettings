@@ -152,6 +152,13 @@ if [ "${DSH_DRY_RUN:-0}" = "1" ]; then
   exit 0
 fi
 
+# Prefer IPv6 on dual-stack endpoints (e.g., opencode.ai) so IPv4 transport
+# stalls do not hang Node.js clients; IPv4-only hosts still fall back to A records.
+case " ${NODE_OPTIONS:-} " in
+  *" --dns-result-order="*) ;;
+  *) export NODE_OPTIONS="${NODE_OPTIONS:+${NODE_OPTIONS} }--dns-result-order=ipv6first" ;;
+esac
+
 set +e
 printf '%s' "$prompt" | timeout "$timeout_s" dsh "${args[@]}" -
 rc=$?
