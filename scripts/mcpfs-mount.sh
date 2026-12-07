@@ -48,6 +48,15 @@ fi
 
 mkdir -p "$MP"
 
+remote_reachable() {
+  local url="$1"
+  local code
+  code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 4 "$url" 2>/dev/null || true)"
+  [ -n "$code" ] && [ "$code" != "000" ]
+}
+
+mounted_names=(firefox playwright)
+
 servers=(
   --server firefox stdio://
   --command npx -y '@mozilla/firefox-mcp@latest' --headless --viewport 1280x720
@@ -55,15 +64,26 @@ servers=(
   --profile-path "$HOME/document/deepseek-harness/default-workspace/.firefox-mcp-profile"
   --server playwright stdio://
   --command npx -y '@playwright/mcp@latest' --browser chromium --headless
-  --server exa https://mcp.exa.ai/mcp
 )
 
+if remote_reachable "https://mcp.exa.ai/mcp"; then
+  servers+=(--server exa https://mcp.exa.ai/mcp)
+  mounted_names+=(exa)
+else
+  echo "warning: exa endpoint unreachable; skipping exa" >&2
+fi
+
 if [ -n "$MEM_TOKEN" ]; then
-  export MCPFS_MEM_TOKEN="$MEM_TOKEN"
-  servers+=(--server memory https://memory-mcp.serpent.pp.ua/mcp --bearer-token-env MCPFS_MEM_TOKEN)
+  if remote_reachable "https://memory-mcp.serpent.pp.ua/mcp"; then
+    export MCPFS_MEM_TOKEN="$MEM_TOKEN"
+    servers+=(--server memory https://memory-mcp.serpent.pp.ua/mcp --bearer-token-env MCPFS_MEM_TOKEN)
+    mounted_names+=(memory)
+  else
+    echo "warning: memory endpoint unreachable; skipping memory" >&2
+  fi
 else
   echo "warning: memory token not found in $CONFIG; skipping memory" >&2
 fi
 
-echo "mounting: firefox playwright exa${MEM_TOKEN:+ memory} -> $MP"
+echo "mounting: ${mounted_names[*]} -> $MP"
 exec "$BIN" mount "$MP" "${servers[@]}"
