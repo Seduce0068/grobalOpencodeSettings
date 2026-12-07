@@ -55,7 +55,7 @@ for pair in "amd:radeon" "logfare:logfare"; do
   if [ "${size:-0}" -gt 0 ]; then
     row "$name key" "ok" "${size} bytes"
   else
-    row "$name key" "PENDING" "run: ~/.config/opencode/scripts/set-provider-keys.sh"
+    row "$name key" "PENDING" "run: ~/.config/opencode/scripts/set-provider-keys.rs"
   fi
 done
 
