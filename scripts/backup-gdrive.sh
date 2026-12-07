@@ -7,6 +7,11 @@ set -uo pipefail
 export PATH="$HOME/.local/share/mise/shims:$HOME/.local/bin:$PATH"
 REPO="rclone:gdrive:dsh-backup"
 
+# Google Drive API のレート制限・500 対策: rclone のペーサーを絞る。
+export RCLONE_TPSLIMIT="${RCLONE_TPSLIMIT:-8}"
+export RCLONE_TPSLIMIT_BURST="${RCLONE_TPSLIMIT_BURST:-16}"
+export RCLONE_DRIVE_CHUNK_SIZE="${RCLONE_DRIVE_CHUNK_SIZE:-32M}"
+
 # バックアップ対象。増やすときはここに足す。
 TARGETS=(
   "$HOME/.dsh/cordis.patch.yml"
