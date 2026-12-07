@@ -338,6 +338,7 @@ USAGE:
 OPTIONS:
   --profile <name>         Worker profile (default: auto)
                              auto       : route by prompt/flags (explore load-balances opencode + dsh-free; up to 3 fallbacks)
+                                          Colab の GPU セッションが起動済みなら最後の受け皿に colab-llm を追加
                              explore    : {OPENCODE_EXPLORE_MODEL} (-> fast -> long|gemini-api)
                              fast       : {OPENCODE_FAST_MODEL} (-> explore -> long|gemini-api)
                              long       : {OPENCODE_LONG_MODEL} (-> explore -> fast|gemini-api)
@@ -935,7 +936,29 @@ fn resolve_execution_plan(
         };
     chain.truncate(limit);
 
+    // Colab の GPU セッションが起動済みのときだけ、auto の最後の受け皿として
+    // 追加する（VM の自動起動はしない。起動していなければ何も変わらない）。
+    if cfg.profile == Profile::Auto
+        && fallback_enabled
+        && limit >= HARD_MAX_ATTEMPTS
+        && colab_endpoint_healthy()
+        && !chain
+            .iter()
+            .any(|t| matches!(t.kind, TargetKind::ColabLlm { .. }))
+    {
+        chain.push(AttemptTarget::colab_llm("colab-llm:auto", None));
+    }
+
     (routed_profile, route_reason, fallback_enabled, chain)
+}
+
+/// Colab のローカルエンドポイント（colab-llm ブリッジ）へ短時間で接続確認する。
+///
+/// HTTP ではなく TCP 接続のみを見る軽量プローブ。実際の疎通・モデル確認は
+/// colab-llm 側の試行が行い、失敗すれば次の受け皿へ進む。
+fn colab_endpoint_healthy() -> bool {
+    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], 11435));
+    std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(300)).is_ok()
 }
 
 fn is_token_boundary(bytes: &[u8], idx: usize) -> bool {
