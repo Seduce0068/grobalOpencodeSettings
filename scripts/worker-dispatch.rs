@@ -961,6 +961,47 @@ fn colab_endpoint_healthy() -> bool {
     std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(300)).is_ok()
 }
 
+/// colab-llm プロファイルでは、GPU セッションが未起動なら先に冪等起動を試みる。
+///
+/// Colab VM の起動は数分かかり attempt のタイムアウトには収まらないため、
+/// 試行ループの外で 1 回だけ実行する。起動に失敗しても chat の試行と
+/// 既存のフォールバックはそのまま続く。
+fn ensure_colab_session(cfg: &Config) {
+    if colab_endpoint_healthy() {
+        return;
+    }
+    let Ok(home) = home_dir() else {
+        return;
+    };
+    let script = home.join(".config/opencode/scripts/colab-llm.rs");
+    if !script.is_file() {
+        return;
+    }
+    let timeout_secs = env::var("COLAB_ENSURE_TIMEOUT").unwrap_or_else(|_| "900".to_string());
+    if cfg.verbose {
+        eprintln!(
+            "[worker-dispatch] colab endpoint down; running ensure (timeout {timeout_secs}s)"
+        );
+    }
+    let mut cmd = Command::new("timeout");
+    cmd.arg(&timeout_secs).arg(&script).arg("ensure");
+    if let Some(model) = &cfg.colab_model {
+        cmd.args(["--model", model]);
+    }
+    match cmd.status() {
+        Ok(status) => {
+            if cfg.verbose {
+                eprintln!("[worker-dispatch] colab ensure exited: {status}");
+            }
+        }
+        Err(err) => {
+            if cfg.verbose {
+                eprintln!("[worker-dispatch] colab ensure failed to run: {err}");
+            }
+        }
+    }
+}
+
 fn is_token_boundary(bytes: &[u8], idx: usize) -> bool {
     if idx == 0 {
         return true;
@@ -1582,6 +1623,10 @@ fn run_main() -> Result<i32, DispatchError> {
             &inv,
         );
         return Ok(0);
+    }
+
+    if cfg.profile == Profile::ColabLlm {
+        ensure_colab_session(&cfg);
     }
 
     if cfg.verbose {

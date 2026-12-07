@@ -112,6 +112,7 @@ struct BridgeArgs {
 enum Action {
     Help,
     Start(StartArgs),
+    Ensure(StartArgs),
     Status(StatusArgs),
     Chat(ChatArgs),
     Stop(StopArgs),
@@ -978,6 +979,7 @@ colab-llm - Host and query a local-only Ollama LLM on a Google Colab GPU VM
 
 USAGE:
   colab-llm start [OPTIONS]    Provision GPU VM, start Ollama on 127.0.0.1, open local endpoint
+  colab-llm ensure [OPTIONS]  start と同じだが、エンドポイントが応答中なら何もしない（冪等）
   colab-llm status [OPTIONS]   Show local bridge/tunnel state, endpoint health, and Colab usage
   colab-llm chat [OPTIONS]     Send a prompt to the local endpoint (prints answer)
   colab-llm stop [OPTIONS]     Kill local tunnel/bridge/watchdog and stop the Colab VM
@@ -1047,7 +1049,7 @@ where
     }
 
     match sub.as_str() {
-        "start" => {
+        "start" | "ensure" => {
             let mut out = StartArgs {
                 gpu: DEFAULT_GPU.to_string(),
                 model: DEFAULT_MODEL.to_string(),
@@ -1090,10 +1092,14 @@ where
                             format!("invalid --idle-stop-min `{val}` (expected integer >= 0)")
                         })?;
                     }
-                    _ => return Err(format!("unknown option `{arg}` for `start`")),
+                    _ => return Err(format!("unknown option `{arg}` for `{sub}`")),
                 }
             }
-            Ok(Action::Start(out))
+            if sub == "ensure" {
+                Ok(Action::Ensure(out))
+            } else {
+                Ok(Action::Start(out))
+            }
         }
         "status" => {
             let mut out = StatusArgs {
@@ -1661,6 +1667,23 @@ fn wait_for_local_endpoint(
     ))
 }
 
+/// Idempotent start: no-op when the local endpoint already answers.
+fn cmd_ensure(args: StartArgs) -> Result<i32, String> {
+    let url = format!("http://127.0.0.1:{}/v1/models", args.port);
+    let healthy = Command::new("curl")
+        .args(["-sfS", "--max-time", "4", &url])
+        .stdin(Stdio::null())
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    if healthy {
+        println!("colab-llm: already running ({url})");
+        return Ok(0);
+    }
+    println!("colab-llm: endpoint down, starting session `{}`...", args.session);
+    cmd_start(args)
+}
+
 fn cmd_start(args: StartArgs) -> Result<i32, String> {
     if args.dry_run {
         let priv_key = ssh_priv_key_path()?;
@@ -2196,6 +2219,7 @@ fn run_main() -> Result<i32, String> {
             Ok(0)
         }
         Action::Start(a) => cmd_start(a),
+        Action::Ensure(a) => cmd_ensure(a),
         Action::Status(a) => cmd_status(a),
         Action::Chat(a) => cmd_chat(a),
         Action::Stop(a) => stop_session(a.session.as_deref(), a.dry_run),
@@ -2244,6 +2268,10 @@ mod tests {
                 assert_eq!(a.transport, TransportMode::Exec);
                 assert!(a.dry_run);
             }
+            other => panic!("unexpected: {other:?}"),
+        }
+        match parse_vec(&["ensure", "--dry-run"]).unwrap() {
+            Action::Ensure(a) => assert!(a.dry_run),
             other => panic!("unexpected: {other:?}"),
         }
         assert!(parse_vec(&["start", "--gpu", "V100"]).is_err());
