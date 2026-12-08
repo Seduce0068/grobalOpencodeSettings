@@ -97,8 +97,8 @@ setx HOME $env:USERPROFILE
 
 | サーバ | 起動方法 | 備考 |
 | --- | --- | --- |
-| chrome-devtools | `node` + `chrome-devtools-mcp-launcher.cjs` | Termux はシステム Chromium、Kubuntu は Chrome を自動検出 |
-| playwright | `node` + `playwright-mcp-launcher.cjs` | Termux は platform を `linux` に提示し Chromium を使用 |
+| chrome-devtools | `node` + `chrome-devtools-mcp-launcher.cjs` | Termux: システム Chromium / Kubuntu: Chrome 自動検出 |
+| playwright | `node` + `playwright-mcp-launcher.cjs` | Termux: platform を `linux` に提示し Chromium |
 | memory | `node` + `mcp-node-launcher.cjs` | モジュールは `mcp-paths.cjs` が解決 |
 | timemcp | `node` + `time-mcp-launcher.cjs` | 起動バナーを除去して JSON-RPC のみ転送 |
 | serena | `{env:HOME}/.local/bin/serena` | 未導入環境では接続失敗（他へ影響なし） |
@@ -142,10 +142,13 @@ Termux では `psutil` の公式 sdist が Android を拒否し、`cryptography`
 ```bash
 mkdir -p /data/data/com.termux/files/usr/tmp/serena && cd /data/data/com.termux/files/usr/tmp/serena
 URL=$(curl -s https://pypi.org/pypi/psutil/7.0.0/json \
-  | python3 -c "import sys,json; print([u['url'] for u in json.load(sys.stdin)['urls'] if u['packagetype']=='sdist'][0])")
+  | python3 -c 'import sys,json
+urls = json.load(sys.stdin)["urls"]
+print([u["url"] for u in urls if u["packagetype"] == "sdist"][0])')
 curl -sL -o psutil.tar.gz "$URL" && tar xf psutil.tar.gz
-sed -i 's/LINUX = sys.platform.startswith("linux")/LINUX = sys.platform.startswith(("linux", "android"))/' \
-  psutil-7.0.0/psutil/_common.py
+OLD='LINUX = sys.platform.startswith("linux")'
+NEW='LINUX = sys.platform.startswith(("linux", "android"))'
+sed -i "s/$OLD/$NEW/" psutil-7.0.0/psutil/_common.py
 uv build --wheel --out-dir wheels ./psutil-7.0.0
 ```
 
@@ -172,7 +175,7 @@ rm -rf "$VENV/cryptography" && cp -a "$SYS/cryptography" "$VENV/cryptography"
 
 ## 廃止した方式
 
-- `scripts/materialize-paths.rs` によるプレースホルダー置換
+- プレースホルダー置換（`scripts/materialize-paths.rs` は廃止済みで現物なし）
 - `.githooks/post-checkout` と `post-merge` による自動マテリアライズ
 
 working tree とコミット内容が一致するため、`git status` に差分が出ない。

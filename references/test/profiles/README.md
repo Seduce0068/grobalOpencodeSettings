@@ -48,7 +48,7 @@ verified:
 
 ## 出典
 
-- [ISO/IEC/IEEE 29119 索引](index/iso-iec-ieee-29119.md)
-- [OWASP 索引](index/owasp.md)
-- [NIST SP 800 索引](index/nist-sp-800.md)
-- [ISO/IEC 15408 索引](index/iso-iec-15408.md)
+- [ISO/IEC/IEEE 29119 索引](../index/iso-iec-ieee-29119.md)
+- [OWASP 索引](../index/owasp.md)
+- [NIST SP 800 索引](../index/nist-sp-800.md)
+- [ISO/IEC 15408 索引](../index/iso-iec-15408.md)

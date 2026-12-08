@@ -80,7 +80,7 @@ verified:
 | WSTG v4.2 | `OWASP/wstg` タグ `v4.2` の `checklist/checklist.json` |
 | Top 10 2025 | `OWASP/Top10` の `2025/docs/en/A*.md` |
 | MASVS 2.1.0 | `OWASP/MASVS` タグ `v2.1.0` の `controls/*.md` |
-| SP 800-53 r5.2.0 | `usnistgov/oscal-content` の `nist.gov/SP800-53/rev5/json/` |
+| SP 800-53 r5.2.0 | `usnistgov/oscal-content`: `nist.gov/SP800-53/rev5/json/` |
 | 15408-3:2022 | `commoncriteriaportal.org` の CC:2022 Part 3 目次 |
 
 ## ライセンス
