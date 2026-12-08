@@ -47,6 +47,9 @@ EXCLUDES=(
   --exclude "node_modules"
   --exclude "cache"
   --exclude "attachments"
+  --exclude "sessions"
+  --exclude "storages"
+  --exclude "speech-to-text"
 )
 
 fnox exec -- sh -c "restic -r '$REPO' backup ${EXCLUDES[*]} ${existing[*]@Q}" 2>&1 | tail -4
