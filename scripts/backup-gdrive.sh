@@ -15,7 +15,11 @@ export RCLONE_DRIVE_CHUNK_SIZE="${RCLONE_DRIVE_CHUNK_SIZE:-32M}"
 # バックアップ対象。増やすときはここに足す。
 TARGETS=(
   "$HOME/.dsh/cordis.patch.yml"
-  "$HOME/.dsh/profiles/web/cordis.patch.yml"
+  "$HOME/.dsh/profiles"
+  "$HOME/.dsh/.credentials.yaml"
+  "$HOME/.dsh/.env"
+  "$HOME/.dsh/plugins"
+  "$HOME/.dsh-agentrouter"
   "$HOME/.config/opencode/dsh.env"
   "$HOME/.config/opencode/opencode.jsonc"
   "$HOME/.config/opencode/agents"
@@ -40,6 +44,9 @@ fi
 # 3.1GB の一度きりの統合前アーカイブは毎回の転送に載せない（必要時に手動で）。
 EXCLUDES=(
   --exclude "dsh-home-consolidation-*"
+  --exclude "node_modules"
+  --exclude "cache"
+  --exclude "attachments"
 )
 
 fnox exec -- sh -c "restic -r '$REPO' backup ${EXCLUDES[*]} ${existing[*]@Q}" 2>&1 | tail -4
