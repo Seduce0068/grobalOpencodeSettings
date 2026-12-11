@@ -11,7 +11,7 @@ generated:
   at: "2026-10-24T23:58:31+09:00"
 verified:
   by: opencode
-  at: "2026-11-03T18:01:15+09:00"
+  at: "2026-12-11T14:46:00+09:00"
 ---
 
 ## 概要
@@ -55,6 +55,7 @@ Termux・Kubuntu とも同じコマンドで固定ルートへ導入できる。
 mkdir -p "$HOME/.local/share/opencode/mcp"
 npm install --prefix "$HOME/.local/share/opencode/mcp" \
   chrome-devtools-mcp@latest \
+  @mozilla/firefox-mcp@latest \
   @playwright/mcp@latest \
   @modelcontextprotocol/server-memory@latest \
   time-mcp@latest
@@ -98,6 +99,7 @@ setx HOME $env:USERPROFILE
 | サーバ | 起動方法 | 備考 |
 | --- | --- | --- |
 | chrome-devtools | `node` + `chrome-devtools-mcp-launcher.cjs` | Termux: システム Chromium / Kubuntu: Chrome 自動検出 |
+| firefox | `node` + `firefox-mcp-launcher.cjs` | 専用プロファイル (`~/.local/share/firefox-mcp-profile`)・既定 `slim` プリセット・Firefox 153+ 要件 |
 | playwright | `node` + `playwright-mcp-launcher.cjs` | Termux: platform を `linux` に提示し Chromium |
 | memory | `node` + `mcp-node-launcher.cjs` | モジュールは `mcp-paths.cjs` が解決 |
 | timemcp | `node` + `time-mcp-launcher.cjs` | 起動バナーを除去して JSON-RPC のみ転送 |
