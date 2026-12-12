@@ -179,3 +179,18 @@ rm -rf "$VENV/cryptography" && cp -a "$SYS/cryptography" "$VENV/cryptography"
 - `.githooks/post-checkout` と `post-merge` による自動マテリアライズ
 
 working tree とコミット内容が一致するため、`git status` に差分が出ない。
+
+## pc-bridge MCP（ローカル・Tier 1）
+
+`pc-bridge-mcp` は `systemd --user` で独立常駐する（`127.0.0.1:8088`）。
+`opencode.jsonc` は秘密を含むため追跡しない。以下でローカル設定に登録する。
+
+```bash
+opencode mcp add pc-bridge --url http://127.0.0.1:8088/mcp \
+  --header 'x-bridge-token={file:~/.config/cloudflare/pc-bridge-token}' --global
+opencode mcp list
+```
+
+- 認証: `x-bridge-token` ヘッダ（`~/.config/cloudflare/pc-bridge-token` を `{file:}` 参照）
+- ツール: `pc.*` / `phone.*` / `hub.*`（書き込み系は `PC_BRIDGE_ALLOW_ACTIONS=true` のときのみ公開）
+- 接続確認: `opencode mcp list` に `pc-bridge connected` と表示される
