@@ -95,6 +95,22 @@ fn run_status(cmd: &mut Command) -> bool {
         .unwrap_or(false)
 }
 
+
+fn version_of(path: &Path, name: &str) -> Option<String> {
+    let text = fs::read_to_string(path).ok()?;
+    let key = format!("\"{name}\":");
+    let index = text.find(&key)?;
+    let after = &text[index + key.len()..];
+    let start = after.find('"')? + 1;
+    let end = after[start..].find('"')? + start;
+    let version = after[start..end].trim_start_matches(['^', '~', '=']);
+    if version.is_empty() {
+        None
+    } else {
+        Some(version.to_string())
+    }
+}
+
 fn main() -> ExitCode {
     let profile = env::var("PROFILE").unwrap_or_else(|_| "web".to_string());
     let profile_dir = env::var("PROFILE_DIR")
@@ -153,6 +169,32 @@ fn main() -> ExitCode {
         log_to(&log_file, "pnpm update failed; rolling back");
         rollback();
         return ExitCode::FAILURE;
+    }
+
+    // dsh-remote は dsh 0.2.3-alpha.3 と非互換な最新版 (1.6.8) を引くため、
+    // 更新前の互換バージョンへ戻してから検証する。
+    const PINNED_PLUGINS: &[&str] = &["dsh-remote"];
+    for name in PINNED_PLUGINS {
+        let backup_version = version_of(&backup_dir.join("package.json"), name);
+        let current_version = version_of(&pkg, name);
+        if let (Some(want), Some(have)) = (backup_version, current_version) {
+            if want != have {
+                let spec = format!("{name}@{want}");
+                let pinned = Command::new("pnpm")
+                    .args(["add", "--save-exact", &spec])
+                    .current_dir(&profile_dir)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status()
+                    .map(|s| s.success())
+                    .unwrap_or(false);
+                log_to(
+                    &log_file,
+                    &format!("pin {name}={want} (latest was {have}) pinned={pinned}"),
+                );
+            }
+        }
     }
 
     if same_file(&backup_dir.join("package.json"), &pkg)
