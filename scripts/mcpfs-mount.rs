@@ -57,6 +57,21 @@ fn is_executable(path: &Path) -> bool {
 }
 
 /// Pull the memory bearer token out of the DSH config without echoing it.
+
+/// fnox(age) に移行済みの MEMORY_TOKEN を取得する（値は出力しない）。
+fn fnox_memory_token() -> Option<String> {
+    let fnox = home().join(".local/share/mise/shims/fnox");
+    let output = Command::new(fnox)
+        .args(["get", "MEMORY_TOKEN"])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let token = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    (!token.is_empty()).then_some(token)
+}
+
 fn memory_token(config: &str) -> Option<String> {
     let lines: Vec<&str> = config.lines().collect();
     for (idx, line) in lines.iter().enumerate() {
@@ -128,9 +143,15 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    let mem_token = fs::read_to_string(&config)
+    let mem_token = env::var("MCPFS_MEM_TOKEN")
         .ok()
-        .and_then(|text| memory_token(&text))
+        .filter(|value| !value.is_empty())
+        .or_else(|| {
+            fs::read_to_string(&config)
+                .ok()
+                .and_then(|text| memory_token(&text))
+        })
+        .or_else(fnox_memory_token)
         .unwrap_or_default();
 
     let _ = fs::create_dir_all(&mp);
